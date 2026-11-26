@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NFC Tag Test v1.0</title>
+<style>
+  :root{--ink:#14213d;--mut:#5b6575;--line:#d5dae3;--ok:#0b7a43;--bad:#b3261e;--warn:#9a6700;--band:#14213d}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.45 system-ui,Arial,sans-serif;color:var(--ink);background:#f4f6fa}
+  header{background:var(--band);color:#fff;padding:14px 16px}
+  header h1{margin:0;font-size:20px}
+  header small{opacity:.8}
+  main{padding:12px;max-width:640px;margin:0 auto}
+  .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+  .card h2{margin:0 0 8px;font-size:16px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;font-weight:700;padding:12px 16px;border-radius:8px;border:0;background:var(--band);color:#fff;min-height:48px}
+  button.sec{background:#fff;color:var(--ink);border:1px solid var(--ink)}
+  button:disabled{opacity:.45}
+  input{font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;width:100%;min-height:48px}
+  .chk{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
+  .chk:last-child{border:0}
+  .ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.warn{color:var(--warn);font-weight:700}
+  .big{font:700 22px/1.3 ui-monospace,Consolas,monospace;word-break:break-all}
+  .msg{padding:10px 12px;border-radius:8px;margin-top:8px;font-weight:600}
+  .msg.ok{background:#e6f4ec;color:var(--ok)}.msg.bad{background:#fdecea;color:var(--bad)}.msg.warn{background:#fff4d6;color:var(--warn)}
+  ol{padding-left:20px;margin:6px 0}
+  pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;padding:10px;border-radius:8px;font-size:13px;max-height:260px;overflow:auto;margin:8px 0 0}
+  .mut{color:var(--mut);font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>NFC Tag Test <small>v1.0</small></h1><small>Checks whether this phone can read and write NFC tags</small></header>
+<main>
+
+<div class="card">
+  <h2>1. This phone</h2>
+  <div id="checks"></div>
+  <div id="verdict"></div>
+</div>
+
+<div class="card">
+  <h2>2. Read a tag</h2>
+  <ol class="mut">
+    <li>Switch NFC on in the phone settings.</li>
+    <li>Press <b>Start reading</b>, then touch a tag to the back of the phone and hold it still for 2 seconds.</li>
+  </ol>
+  <div class="row"><button id="bRead">Start reading</button><button id="bStop" class="sec" disabled>Stop</button></div>
+  <div id="readOut"></div>
+</div>
+
+<div class="card">
+  <h2>3. Write an ID onto a tag</h2>
+  <p class="mut">Use a new tag (NTAG213 or NTAG215). Type the ID, press Write, then touch the tag to the phone.</p>
+  <input id="tIn" placeholder="For example T1035420 or 1228" autocomplete="off" maxlength="30">
+  <div class="row" style="margin-top:8px"><button id="bWrite">Write to tag</button></div>
+  <div id="writeOut"></div>
+  <p class="mut" style="margin-top:10px">Locking is permanent. Only lock a tag after you have read it back correctly.</p>
+  <div class="row"><button id="bLock" class="sec">Lock this tag (cannot be changed again)</button></div>
+  <div id="lockOut"></div>
+</div>
+
+<div class="card">
+  <h2>4. Report</h2>
+  <p class="mut">If something does not work, press Show report and send the text to Claude.</p>
+  <div class="row"><button id="bRep" class="sec">Show report</button></div>
+  <pre id="rep" style="display:none"></pre>
+</div>
+
+</main>
+<script>
+(function () {
+  "use strict";
+  var $ = function (i) { return document.getElementById(i); };
+  var log = [], ctl = null, reader = null;
+  function L(m) { log.push(new Date().toLocaleTimeString() + "  " + m); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function msg(id, cls, t) { $(id).innerHTML = '<div class="msg ' + cls + '">' + esc(t) + "</div>"; }
+
+  /* 1. checks */
+  var top = true; try { top = window.top === window.self; } catch (e) { top = false; }
+  var items = [
+    ["Page opened directly (not inside another page)", top],
+    ["Secure page (https)", window.isSecureContext === true],
+    ["NFC reading available in this browser", "NDEFReader" in window]
+  ];
+  $("checks").innerHTML = items.map(function (x) { return '<div class="chk"><span>' + esc(x[0]) + '</span><span class="' + (x[1] ? "ok" : "bad") + '">' + (x[1] ? "Yes" : "No") + "</span></div>"; }).join("") +
+    '<div class="chk"><span>Browser</span><span class="mut">' + esc((navigator.userAgent.match(/(Chrome|Firefox|SamsungBrowser|OPR|Edg|Safari)\/[\d.]+/g) || ["unknown"]).join(" ")) + "</span></div>";
+  var okAll = items.every(function (x) { return x[1]; });
+  L("UA: " + navigator.userAgent); items.forEach(function (x) { L(x[0] + ": " + x[1]); });
+  if (okAll) msg("verdict", "ok", "Good. This phone can try NFC. Go to step 2.");
+  else if (!("NDEFReader" in window)) msg("verdict", "bad", "This browser cannot read NFC. Open this same page in Chrome on the Android phone (not in WhatsApp, not in an app).");
+  else if (!top) msg("verdict", "bad", "This page is open inside another page. Open its web address directly in Chrome.");
+  else msg("verdict", "bad", "The page must be opened with https.");
+  if (!("NDEFReader" in window)) { $("bRead").disabled = true; $("bWrite").disabled = true; $("bLock").disabled = true; }
+
+  function dec(rec) {
+    try {
+      if (rec.recordType === "text") return new TextDecoder(rec.encoding || "utf-8").decode(rec.data);
+      if (rec.recordType === "url" || rec.recordType === "absolute-url") return new TextDecoder().decode(rec.data);
+      return "(" + (rec.data ? rec.data.byteLength : 0) + " bytes)";
+    } catch (e) { return "(cannot decode)"; }
+  }
+  function why(e) {
+    var n = e && e.name || "Error";
+    if (n === "NotAllowedError") return "Permission was refused or NFC is switched off. Switch NFC on and allow it when the phone asks.";
+    if (n === "NotSupportedError") return "This phone or browser does not support NFC for web pages.";
+    if (n === "NotReadableError") return "The tag could not be read. Hold it still on the back of the phone, or it may be a locked or unsupported type.";
+    if (n === "NetworkError") return "The tag moved away too early. Hold it still and try again.";
+    if (n === "InvalidStateError") return "Another NFC action is running. Press Stop and try again.";
+    return n + ": " + (e && e.message || "");
+  }
+
+  /* 2. read */
+  $("bRead").addEventListener("click", function () {
+    try {
+      if (ctl) ctl.abort();
+      ctl = new AbortController(); reader = new NDEFReader();
+      reader.scan({ signal: ctl.signal }).then(function () {
+        L("scan started"); msg("readOut", "warn", "Waiting for a tag... touch it to the back of the phone.");
+        $("bRead").disabled = true; $("bStop").disabled = false;
+      }).catch(function (e) { L("scan error " + e.name + " " + e.message); msg("readOut", "bad", why(e)); });
+      reader.onreadingerror = function () { L("reading error"); msg("readOut", "bad", "A tag was detected but could not be read. Hold it still, or try another tag."); };
+      reader.onreading = function (ev) {
+        var rs = []; for (var i = 0; i < ev.message.records.length; i++) rs.push(ev.message.records[i]);
+        L("tag serial=" + ev.serialNumber + " records=" + rs.length + " " + rs.map(function (r) { return r.recordType + ":" + dec(r); }).join(" | "));
+        try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) {}
+        var h = '<div class="msg ok">Tag read</div><p class="mut" style="margin:8px 0 2px">Serial number</p><div class="big">' + esc(ev.serialNumber || "(none given)") + "</div>";
+        if (rs.length) h += '<p class="mut" style="margin:8px 0 2px">Stored text</p>' + rs.map(function (r) { return '<div class="big">' + esc(dec(r)) + '</div><div class="mut">type: ' + esc(r.recordType) + "</div>"; }).join("");
+        else h += '<p class="mut">The tag is empty. That is normal for a new tag: write an ID onto it in step 3.</p>';
+        $("readOut").innerHTML = h;
+      };
+    } catch (e) { L("read exception " + e.name); msg("readOut", "bad", why(e)); }
+  });
+  $("bStop").addEventListener("click", function () { if (ctl) ctl.abort(); ctl = null; $("bRead").disabled = false; $("bStop").disabled = true; msg("readOut", "warn", "Stopped."); L("scan stopped"); });
+
+  /* 3. write */
+  $("bWrite").addEventListener("click", function () {
+    var v = String($("tIn").value || "").trim().toUpperCase();
+    if (!/^(\d{1,5}|T\d{6,8})$/.test(v)) { msg("writeOut", "bad", "Type an Emp No (digits only, like 1228) or an EGA ID (like T1035420)."); return; }
+    try {
+      var w = new NDEFReader(); msg("writeOut", "warn", "Now touch the tag to the back of the phone and hold it still...");
+      w.write({ records: [{ recordType: "text", data: v }] }, { overwrite: true }).then(function () {
+        L("written " + v); try { if (navigator.vibrate) navigator.vibrate([100, 60, 100]); } catch (e) {}
+        msg("writeOut", "ok", "Written: " + v + ". Now go to step 2 and read the tag back to check it.");
+      }).catch(function (e) { L("write error " + e.name + " " + e.message); msg("writeOut", "bad", why(e)); });
+    } catch (e) { L("write exception " + e.name); msg("writeOut", "bad", why(e)); }
+  });
+  $("bLock").addEventListener("click", function () {
+    if (!("makeReadOnly" in NDEFReader.prototype)) { msg("lockOut", "bad", "This browser cannot lock tags. Locking is not possible from here."); return; }
+    if (!window.confirm("Lock the tag? It can never be changed again.")) return;
+    try {
+      var w = new NDEFReader(); msg("lockOut", "warn", "Touch the tag to the back of the phone and hold it still...");
+      w.makeReadOnly().then(function () { L("locked"); msg("lockOut", "ok", "The tag is now locked."); }).catch(function (e) { L("lock error " + e.name); msg("lockOut", "bad", why(e)); });
+    } catch (e) { msg("lockOut", "bad", why(e)); }
+  });
+
+  /* 4. report */
+  $("bRep").addEventListener("click", function () { var p = $("rep"); p.style.display = "block"; p.textContent = "NFC Tag Test v1.0\n" + log.join("\n"); });
+})();
+</script>
+</body>
+</html>
