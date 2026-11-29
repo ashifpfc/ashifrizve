@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PFC NFC Attendance v1.1</title>
+<style>
+:root{
+ --navy:#14213d; --navy2:#1d2d50; --ink:#14213d; --mut:#5b6575; --line:#d5dae3;
+ --bg:#eef1f6; --card:#ffffff; --orange:#e8690b; --blue:#2f5597;
+ --green:#0b7a43; --greenbg:#e2f4ea; --amber:#9a6700; --amberbg:#fff4d6;
+ --red:#b3261e; --redbg:#fdecea;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%}
+header{background:var(--navy);color:#fff;padding:10px 12px;position:sticky;top:0;z-index:20}
+header .ttl{display:flex;justify-content:space-between;align-items:center;gap:8px}
+header h1{margin:0;font-size:16px;letter-spacing:.3px}
+header .ver{font-size:12px;opacity:.85;background:rgba(255,255,255,.14);padding:2px 8px;border-radius:20px}
+header .who{font-size:12px;opacity:.85;margin-top:3px}
+nav{display:flex;background:var(--navy2);position:sticky;top:52px;z-index:19}
+nav button{flex:1;background:none;border:0;color:#cfd6e4;font:600 13px/1 inherit;padding:11px 4px;min-height:42px}
+nav button.on{color:#fff;box-shadow:inset 0 -3px 0 var(--orange)}
+main{padding:10px;max-width:760px;margin:0 auto}
+section{display:none}
+section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.card h2{margin:0 0 8px;font-size:15px}
+.card h3{margin:10px 0 6px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
+.mut{color:var(--mut);font-size:13px}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
+input,select,textarea{font:inherit;width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;min-height:44px;background:#fff;color:var(--ink)}
+textarea{min-height:120px;font:13px/1.4 ui-monospace,Consolas,monospace}
+button.b{font:700 15px/1 inherit;padding:13px 14px;border:0;border-radius:9px;background:var(--navy);color:#fff;min-height:48px;width:100%}
+button.b.go{background:var(--green)}
+button.b.sec{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+button.b.warn{background:#fff;color:var(--red);border:1.5px solid var(--red)}
+button.b:disabled{opacity:.45}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.msg{padding:10px 12px;border-radius:8px;margin-top:8px;font-weight:600;font-size:14px}
+.msg.ok{background:var(--greenbg);color:var(--green)}
+.msg.bad{background:var(--redbg);color:var(--red)}
+.msg.warn{background:var(--amberbg);color:var(--amber)}
+.msg.info{background:#e8eefb;color:var(--blue)}
+.pill{display:inline-block;font:700 11px/1 inherit;padding:4px 8px;border-radius:20px;background:#eef1f6;color:var(--mut);white-space:nowrap}
+.pill.g{background:var(--greenbg);color:var(--green)}
+.pill.a{background:var(--amberbg);color:var(--amber)}
+.pill.o{background:#fdece0;color:var(--orange)}
+.locs{display:grid;gap:8px}
+.loc{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-left:5px solid var(--orange);border-radius:10px;padding:12px;font:inherit;color:inherit}
+.loc.full{border-left-color:var(--green);background:var(--greenbg)}
+.loc .lc{font-weight:800;font-size:15px}
+.loc .ld{font-size:12px;color:var(--mut);margin-top:2px}
+.bar{height:7px;background:#e4e8ef;border-radius:5px;overflow:hidden;margin-top:8px}
+.bar>i{display:block;height:100%;background:var(--green)}
+.big{font:800 26px/1.1 inherit}
+.stat{display:flex;gap:8px;text-align:center}
+.stat>div{flex:1;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 6px}
+.stat .n{font:800 20px/1.1 inherit}
+.stat .l{font-size:11px;color:var(--mut);margin-top:3px;text-transform:uppercase;letter-spacing:.3px}
+ul.wl{list-style:none;margin:8px 0 0;padding:0;max-height:none}
+ul.wl li{display:flex;align-items:center;gap:8px;padding:9px 8px;border-bottom:1px solid var(--line)}
+ul.wl li:last-child{border-bottom:0}
+ul.wl li.mk{background:var(--greenbg)}
+ul.wl li .nm{flex:1;min-width:0}
+ul.wl li .nm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ul.wl li .nm span{font-size:11.5px;color:var(--mut)}
+ul.wl li .tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:14px}
+ul.wl li.mk .tick{background:var(--green);border-color:var(--green)}
+.scan{background:var(--navy);color:#fff;border-radius:10px;padding:14px;text-align:center;margin-bottom:10px}
+.scan .st{font-size:13px;opacity:.85}
+.scan .rd{font:800 18px/1.2 inherit;margin:6px 0}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7c8698;margin-right:6px}
+.dot.live{background:#35d07f;animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.25}}
+/* org chart */
+.chart{overflow-x:auto;padding-bottom:6px}
+.top{background:var(--navy);color:#fff;border-radius:10px;padding:12px;text-align:center;margin-bottom:10px}
+.top .co{font-size:11px;letter-spacing:1px;opacity:.8}
+.top .nm{font-weight:800;font-size:14px;margin-top:2px}
+.top .tn{font:800 30px/1.1 inherit;margin-top:4px}
+.divs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.dv{background:#fff;border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:10px;padding:10px}
+.dv h4{margin:0;font-size:13px;letter-spacing:.4px;text-transform:uppercase}
+.dv .dn{font:800 22px/1.1 inherit;margin:2px 0 6px}
+.pj{border:1px solid var(--line);border-left:5px solid var(--orange);border-radius:8px;padding:8px;margin-top:8px;background:#fff}
+.pj.part{border-left-color:var(--amber);background:var(--amberbg)}
+.pj.full{border-left-color:var(--green);background:var(--greenbg)}
+.pj .pc{font-weight:800;font-size:13px;display:flex;justify-content:space-between;gap:6px}
+.pj .pm{font-size:11.5px;color:var(--mut);margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--mut)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;padding:10px;border-radius:8px;font:12px/1.45 ui-monospace,Consolas,monospace;max-height:300px;overflow:auto}
+.sh{position:fixed;inset:0;background:rgba(10,15,30,.55);display:none;align-items:flex-end;z-index:40}
+.sh.on{display:flex}
+.sheet{background:#fff;width:100%;max-width:760px;margin:0 auto;border-radius:14px 14px 0 0;padding:14px;max-height:85vh;overflow:auto}
+.foot{text-align:center;color:var(--mut);font-size:11.5px;padding:14px 0 26px}
+</style>
+</head>
+<body>
+<header>
+  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.1</span></div>
+  <div class="who" id="whoBar">Not signed in &middot; standalone sample, not linked to any other system</div>
+</header>
+
+<nav id="nav">
+  <button data-sc="scHome" class="on">Mark</button>
+  <button data-sc="scChart">Chart</button>
+  <button data-sc="scReport">Report</button>
+  <button data-sc="scSetup">Setup</button>
+</nav>
+
+<main>
+
+<section id="scLogin" class="on">
+  <div class="card">
+    <h2>Sign in</h2>
+    <p class="mut">Each engineer or supervisor signs in on his own phone. He can then take attendance for every location given to him.</p>
+    <label for="engSel">Engineer / Supervisor</label>
+    <select id="engSel"></select>
+    <label for="pinIn">PIN</label>
+    <input id="pinIn" type="tel" inputmode="numeric" maxlength="6" placeholder="4 digit PIN">
+    <div style="height:10px"></div>
+    <button class="b" id="bLogin">Sign in</button>
+    <div id="loginMsg"></div>
+    <p class="mut" style="margin-top:10px">Sample PIN for every user: <b>1234</b>. Change it in Setup.</p>
+  </div>
+  <div class="card">
+    <h3>Phone check</h3>
+    <div id="envBox"></div>
+  </div>
+</section>
+
+<section id="scHome">
+  <div class="card">
+    <h2 id="homeTtl">My locations</h2>
+    <p class="mut" id="homeSub">Pick the location you are standing at, then let the workers tap their tag on this phone.</p>
+    <div class="locs" id="locList"></div>
+  </div>
+  <div class="card">
+    <h3>Today</h3>
+    <div class="stat">
+      <div><div class="n" id="hMarked">0</div><div class="l">Marked</div></div>
+      <div><div class="n" id="hMy">0</div><div class="l">My men</div></div>
+      <div><div class="n" id="hAll">0</div><div class="l">All PFC</div></div>
+    </div>
+    <div style="height:10px"></div>
+    <button class="b sec" id="bLogout">Sign out</button>
+  </div>
+</section>
+
+<section id="scMark">
+  <div class="card" style="padding:10px">
+    <button class="b sec" id="bBack" style="width:auto;padding:9px 12px;min-height:40px">&larr; Locations</button>
+    <div style="margin-top:10px">
+      <div style="font:800 17px/1.2 inherit" id="mkCode">—</div>
+      <div class="mut" id="mkName">—</div>
+    </div>
+    <div class="bar" style="margin-top:10px"><i id="mkBar" style="width:0%"></i></div>
+    <div class="mut" style="margin-top:6px"><b id="mkCount">0 / 0</b> marked at this location</div>
+  </div>
+
+  <div class="scan">
+    <div class="st"><span class="dot" id="scDot"></span><span id="scState">NFC reader is off</span></div>
+    <div class="rd" id="scRead">Press Start, then touch the tag to the back of the phone</div>
+    <div class="row" style="margin-top:10px">
+      <button class="b go" id="bScan">Start NFC</button>
+      <button class="b sec" id="bStop" disabled>Stop</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>No tag? Enter ID by hand</h3>
+    <div class="row">
+      <input id="manIn" placeholder="EGA ID or employee no" autocomplete="off">
+      <button class="b" id="bMan" style="max-width:120px">Mark</button>
+    </div>
+    <div id="markMsg"></div>
+  </div>
+
+  <div class="card">
+    <h3>Workers at this location</h3>
+    <input id="wSearch" placeholder="Search name, ID or trade" autocomplete="off">
+    <ul class="wl" id="wList"></ul>
+  </div>
+</section>
+
+<section id="scChart">
+  <div class="card" style="padding:10px">
+    <div class="row">
+      <button class="b sec" id="bChartRefresh">Refresh</button>
+      <button class="b sec" id="bChartAll">Show all / mine</button>
+    </div>
+    <div class="mut" style="margin-top:8px">Grey = nobody marked, amber = part marked, green = everybody marked.</div>
+  </div>
+  <div class="chart">
+    <div class="top">
+      <div class="co">PERFECTION FRONTIER CONTRACTING L.L.C.</div>
+      <div class="nm">EMAL &amp; GULFEX MANPOWER</div>
+      <div class="tn" id="chTotal">0</div>
+      <div class="st" id="chSub">0 present &middot; 0 absent</div>
+      <div class="bar" style="margin-top:8px"><i id="chBar" style="width:0%"></i></div>
+    </div>
+    <div class="divs" id="chDivs"></div>
+  </div>
+</section>
+
+<section id="scReport">
+  <div class="card">
+    <h2>Daily attendance report</h2>
+    <div class="mut" id="repDate">—</div>
+    <div class="stat" style="margin-top:10px">
+      <div><div class="n" id="rPres">0</div><div class="l">Present</div></div>
+      <div><div class="n" id="rAbs">0</div><div class="l">Absent</div></div>
+      <div><div class="n" id="rPct">0%</div><div class="l">Marked</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Division wise</h3>
+    <table id="repTbl"><thead><tr><th>Division</th><th class="n">Total</th><th class="n">Present</th><th class="n">Absent</th></tr></thead><tbody></tbody></table>
+  </div>
+  <div class="card">
+    <h3>Moved men (tapped at another location)</h3>
+    <div id="repMove" class="mut">None</div>
+  </div>
+  <div class="card">
+    <h3>Share</h3>
+    <div class="row">
+      <button class="b sec" id="bCopy">Copy summary</button>
+      <button class="b sec" id="bCsv">Download CSV</button>
+    </div>
+    <div id="repMsg"></div>
+    <pre id="repPre" style="display:none"></pre>
+  </div>
+</section>
+
+<section id="scSetup">
+  <div class="card">
+    <h2>Setup</h2>
+    <div class="mut">Version <b id="verSet">1.0</b> &middot; sample data from the manpower chart. This page is standalone: nothing is sent anywhere, everything stays in this phone.</div>
+  </div>
+  <div class="card">
+    <h3>Tags linked to workers</h3>
+    <div class="mut" id="tagCount">0 tags linked</div>
+    <div style="height:8px"></div>
+    <div class="row">
+      <button class="b sec" id="bLink">Link a new tag</button>
+      <button class="b warn" id="bTagClear">Clear all tag links</button>
+    </div>
+    <div style="height:8px"></div>
+    <button class="b" id="bTool">Tag tool &mdash; read, write, erase</button>
+    <div id="setMsg"></div>
+  </div>
+  <div class="card">
+    <h3>Change my PIN</h3>
+    <div class="row">
+      <input id="pinNew" type="tel" inputmode="numeric" maxlength="6" placeholder="New 4 digit PIN">
+      <button class="b" id="bPin" style="max-width:120px">Save</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Day</h3>
+    <label for="dayIn">Attendance date</label>
+    <input id="dayIn" type="date">
+    <div style="height:8px"></div>
+    <button class="b warn" id="bReset">Clear attendance of this date</button>
+  </div>
+  <div class="card">
+    <h3>Worker list</h3>
+    <p class="mut">Paste your own list to replace the sample one. One worker per line:<br><code>ID, Name, Trade, Company, ProjectKey</code></p>
+    <textarea id="impBox" placeholder="EGA10234, Rakesh Kumar, Helper, PFC, EPECW26P031"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="b sec" id="bExp">Export current list</button>
+      <button class="b" id="bImp">Import pasted list</button>
+    </div>
+    <div id="impMsg"></div>
+  </div>
+  <div class="foot">PFC NFC Attendance v1.1 &middot; sample build</div>
+</section>
+
+</main>
+
+<div class="sh" id="sheet"><div class="sheet" id="sheetBody"></div></div>
+<script>
+(function(){
+"use strict";
+var VER = "1.1";
+var KEY = "pfcnfc_v1";
+var $ = function(id){ return document.getElementById(id); };
+
+/* ---------- 1. ORGANISATION DATA (from the manpower chart) ---------- */
+/* group = [trade, count, company, [known names]] */
+var ORG = [
+ {div:"EMAL POTLINE", projects:[
+   {key:"EPECW26P031", code:"EPECW26P031", name:"Potline refractory & steel", g:[
+     ["HSE Officer",1,"PFC",["Harikrishnan P K"]],
+     ["Safety Officer",1,"PFC",["Mohammed Suhail"]],
+     ["Safety Manager",1,"PFC",["Sreerag Soman"]],
+     ["QA/QC Engineer",2,"PFC",["Muhammad Kajali","Shalik Salim"]],
+     ["Refractory QA/QC Engineer",1,"PFC",["Wasim Akram"]],
+     ["Mechanical Engineer",1,"PFC",["Ashif Rizve Sultan Ahmed"]],
+     ["Construction Manager",1,"PFC",["Ashraf Jamal Odibat"]],
+     ["Project Engineer",1,"PFC",["Prajith Sivarajan"]],
+     ["Steel Fixer / Foreman",1,"PFC",["Dalip Kumar"]],
+     ["Steel Erector / Foreman",1,"PFC",["Hafiz Sajid"]],
+     ["Refractory Supervisor",1,"PFC",["Kader Ali Shaikh"]],
+     ["Refractory Mason",26,"PFC"],["Helper",5,"PFC"],["Steel Fixer",4,"PFC"],["Carpenter",6,"PFC"],
+     ["Helper",7,"OZONE"],["Helper",3,"OKDOL"],["Helper",3,"TRANS GUARD"],["Helper",2,"CHENNOTH"],["Helper",1,"SEATTLE"]
+   ]}
+ ]},
+ {div:"EMAL OPERATIONS", projects:[
+   {key:"CESGT25P050", code:"CESGT25P050", name:"Operations mechanical", g:[
+     ["Safety Officer",1,"PFC",["Sayooj Valliyaparambil"]],
+     ["Site Engineer",1,"PFC",["Amir Sohail"]],
+     ["Mechanical Project Manager",1,"PFC",["Bogan Kumar"]],
+     ["Foreman",1,"PFC",["Vijay Francis"]],
+     ["Welder",1,"PFC"],["Mechanical Worker",1,"PFC"],["Spray Painter",1,"PFC"],["Helper",1,"PFC"],
+     ["Helper",7,"CHENNOTH"],["Helper",5,"SUPREME TECH"],["Helper",3,"DULSCO"],["Helper",3,"SEATTLE"]
+   ]},
+   {key:"CESPT26P022", code:"CESPT26P022", name:"Operations plant works", g:[
+     ["Safety Officer",1,"PFC",["Muhammed Ashiq"]],
+     ["Site Engineer",1,"PFC",["Blesson Babu"]],
+     ["Foreman",1,"PFC",["Naresh Kumar"]],
+     ["Supervisor",1,"PFC",["Saquib Kazmi Samar"]],
+     ["Helper",5,"PFC"],["Document Controller",1,"PFC"],["Mech. Helper",1,"PFC"],
+     ["Helper",6,"OZONE"],["Helper",4,"TRANS GUARD"],["Helper",1,"AL WAZIR"]
+   ]},
+   {key:"CMCE26P029", code:"CMCE26P029", name:"Operations maintenance", g:[
+     ["Site Engineer",1,"PFC"],["Foreman",1,"PFC"],["Welder",3,"PFC"],["Helper",6,"PFC"],["Helper",3,"SUPREME TECH"]
+   ]},
+   {key:"OPS-OTHERS", code:"OTHER OPS CODES", name:"Remaining Operations project codes (replace with real list)", g:[
+     ["Helper",30,"PFC"],["Fitter",8,"PFC"],["Welder",6,"PFC"],["Helper",10,"CHENNOTH"]
+   ]}
+ ]},
+ {div:"EMAL LABOUR SUPPLY", projects:[
+   {key:"MSCPM26P063", code:"MSCPM26P063", name:"Labour supply - civil & steel", g:[
+     ["Foreman",1,"PFC",["Deepak Kumar Ram"]],
+     ["Steel Erector / Foreman",1,"PFC",["Mohammed Hussain"]],
+     ["Foreman",1,"PFC",["Tousoef Hussain"]],
+     ["Helper",11,"PFC"],["Welder",3,"PFC"],["Block Mason",1,"PFC"],["Carpenter",1,"PFC"],
+     ["Helper",11,"AL WAZIR"],["Helper",5,"DULSCO"],["Helper",2,"SUPREME TECH"],["Helper",1,"TBEX"]
+   ]},
+   {key:"ECLS", code:"ECLS", name:"EMAL central labour supply", g:[
+     ["Safety Officer",3,"PFC",["Abdul Jabbar","Bilquyz Biju Rajan","Tamil Selvan Agasam"]],
+     ["Foreman",2,"PFC",["Benny Jerald","Senthil Kumar Ganesan"]],
+     ["Project Coordinator / Supervisor",1,"PFC",["Muhtamim Shah Barkat"]],
+     ["Helper",14,"PFC"],["Forklift Operator",8,"PFC"],["Driver",4,"PFC"],["Operator / Helper",3,"PFC"],
+     ["Helper",1,"SEATTLE"]
+   ]}
+ ]},
+ {div:"EMAL-GULFEX", projects:[
+   {key:"LSAAD26P077", code:"LSAAD26P077", name:"Gulfex steel & painting", g:[
+     ["Foreman",1,"PFC",["Pankaj"]],
+     ["Steel Fixer",4,"PFC"],["Painter",2,"PFC"],["Structure Fitter",2,"PFC"],["Welder",2,"PFC"],["Helper",5,"PFC"],
+     ["Helper",7,"TRANS GUARD"],["Helper",1,"SUPREME TECH"]
+   ]},
+   {key:"EPECW26P031-G", code:"EPECW26P031", name:"Gulfex section", g:[
+     ["Safety Officer",1,"PFC",["Surah Ali Valiyakandathil"]],
+     ["Project Engineer",1,"PFC",["Dinesh Pandian"]],
+     ["Supervisor",1,"PFC",["Mallik Sahzad"]]
+   ]},
+   {key:"CESPT26P022-G", code:"CESPT26P022", name:"Gulfex survey", g:[
+     ["Surveyor",1,"PFC",["Tejeswara Rao"]]
+   ]}
+ ]},
+ {div:"ABU DHABI-CAD", projects:[
+   {key:"LSSTA26P053", code:"LSSTA26P053", name:"Abu Dhabi CAD works", g:[
+     ["Project Engineer",1,"PFC",["Parameshwaran Thirumoorthy"]],
+     ["Supervisor",1,"PFC",["Ali Nasik Ali Matahir"]],
+     ["Painter / Supervisor",1,"PFC",["Rubel Miya"]],
+     ["Helper",26,"SEATTLE"],["Helper",18,"CHENNOTH"]
+   ]}
+ ]},
+ {div:"EMAL ATA", projects:[
+   {key:"ERATA26P037", code:"ERATA26P037", name:"ATA steel structure", g:[
+     ["Safety Officer",1,"PFC",["Rahul Salo Chandra"]],
+     ["Site Engineer",1,"PFC",["Khurram Sajjad Abbasi"]],
+     ["Mechanical Chargehand",1,"PFC",["Velmurugan Venkatachalapathy"]],
+     ["Erector",3,"PFC"],["Welder",2,"PFC"],["Carpenter",1,"PFC"],["Helper",2,"PFC"],
+     ["Helper",1,"FREELANCE"],["Helper",1,"SEATTLE"]
+   ]}
+ ]},
+ {div:"SUPPORT TEAM", projects:[
+   {key:"LOGISTIC", code:"EMAL LOGISTIC", name:"Logistic & store", g:[
+     ["Driver",9,"PFC"],["Bus Driver",4,"PFC"],["BOB CAT Operator",3,"PFC"],["JCB Operator",2,"PFC"],["Store Keeper",3,"PFC"],
+     ["Driver",2,"CD HORIZONE"],["Driver",1,"FREELANCE"]
+   ]},
+   {key:"LAYDOWN", code:"EMAL ADMIN-LAYDOWN", name:"Admin & laydown", g:[
+     ["Draftsman",1,"PFC",["Tamil Selvan Manokaran"]],
+     ["Supervisor",1,"PFC",["Rajinder Singh Rahna"]],
+     ["Social Media Support",1,"PFC",["Aditya Vishwakarma"]],
+     ["IT Admin",1,"PFC",["Chedric Solomon"]],
+     ["Project Coordinator",3,"PFC",["Farman Nasir","Naushad Saithumuhammed","Pawan Kumar"]],
+     ["Office Assistant",1,"PFC",["Nirmal Chalise"]],
+     ["Mason",1,"PFC"]
+   ]},
+   {key:"HEADOFF", code:"ADMIN-HEAD OFFICE", name:"Head office", g:[ ["Office Staff",2,"PFC"] ]},
+   {key:"ADMOTH", code:"ADMIN-OTHER", name:"Other support", g:[ ["Office Staff",1,"PFC"] ]}
+ ]}
+];
+
+var ENG = [
+ {id:"E01", name:"Ashif Rizve Sultan Ahmed", role:"Mechanical Engineer", p:["EPECW26P031","CESGT25P050","CESPT26P022","ERATA26P037"]},
+ {id:"E02", name:"Amir Sohail", role:"Site Engineer", p:["CESGT25P050"]},
+ {id:"E03", name:"Blesson Babu", role:"Site Engineer", p:["CESPT26P022","CMCE26P029","OPS-OTHERS"]},
+ {id:"E04", name:"Khurram Sajjad Abbasi", role:"Site Engineer", p:["ERATA26P037"]},
+ {id:"E05", name:"Ali Nasik Ali Matahir", role:"Supervisor", p:["LSSTA26P053"]},
+ {id:"E06", name:"Pankaj", role:"Foreman", p:["LSAAD26P077","EPECW26P031-G","CESPT26P022-G"]},
+ {id:"E07", name:"Deepak Kumar Ram", role:"Foreman", p:["MSCPM26P063"]},
+ {id:"E08", name:"Benny Jerald", role:"Foreman", p:["ECLS"]},
+ {id:"E09", name:"Rajinder Singh Rahna", role:"Supervisor", p:["LOGISTIC","LAYDOWN","HEADOFF","ADMOTH"]},
+ {id:"E10", name:"Vijay Francis", role:"Foreman", p:["CESGT25P050","EPECW26P031"]}
+];
+
+/* deterministic sample names */
+var FN = ["Mohammed","Ramesh","Suresh","Abdul","Rakesh","Santosh","Imran","Sanjay","Manoj","Deepak","Arun","Vijay","Rafiq","Shahid","Prakash","Dinesh","Naveen","Jahangir","Babul","Kamal","Anil","Sunil","Pradeep","Javed","Rahim","Karim","Bikash","Rajan","Mukesh","Faisal","Nizam","Salim","Hari","Gopal","Tahir","Yunus","Alam","Ravi","Sohail","Nadeem"];
+var LN = ["Kumar","Singh","Khan","Ali","Sheikh","Das","Yadav","Rahman","Hussain","Prasad","Sharma","Mondal","Islam","Mishra","Verma","Patel","Thapa","Gurung","Reddy","Nair","Pillai","Shah","Ansari","Bashir","Haque","Chand","Rai","Biswas","Sarkar","Joshi"];
+function nm(i){ return FN[i % FN.length] + " " + LN[(i*7+3) % LN.length]; }
+
+/* ---------- 2. BUILD / LOAD STATE ---------- */
+function buildWorkers(){
+  var out = [], n = 0;
+  ORG.forEach(function(d){
+    d.projects.forEach(function(p){
+      p.g.forEach(function(gr){
+        var trade = gr[0], cnt = gr[1], co = gr[2], names = gr[3] || [];
+        for (var i=0;i<cnt;i++){
+          n++;
+          out.push({
+            id: "EGA" + (10000 + n),
+            emp: "" + (1000 + n),
+            name: names[i] || nm(n),
+            trade: trade,
+            co: co,
+            proj: p.key,
+            div: d.div
+          });
+        }
+      });
+    });
+  });
+  return out;
+}
+
+var S = null;
+function load(){
+  var raw = null;
+  try { raw = localStorage.getItem(KEY); } catch(e){}
+  if (raw){ try { S = JSON.parse(raw); } catch(e){ S = null; } }
+  if (!S || !S.workers || !S.workers.length){
+    S = { ver:VER, workers:buildWorkers(), tags:{}, att:{}, pins:{}, day:today() };
+  }
+  if (!S.att) S.att = {};
+  if (!S.tags) S.tags = {};
+  if (!S.pins) S.pins = {};
+  if (!S.day) S.day = today();
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function today(){ var d=new Date(); return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()); }
+function p2(n){ return (n<10?"0":"")+n; }
+function hhmm(ts){ var d=new Date(ts); return p2(d.getHours())+":"+p2(d.getMinutes()); }
+function pinOf(e){ return S.pins[e.id] || "1234"; }
+function dayAtt(){ if (!S.att[S.day]) S.att[S.day] = {}; return S.att[S.day]; }
+
+/* project lookup */
+var PROJ = {}, DIVOF = {};
+ORG.forEach(function(d){ d.projects.forEach(function(p){ PROJ[p.key] = p; DIVOF[p.key] = d.div; }); });
+function projWorkers(k){ return S.workers.filter(function(w){ return w.proj === k; }); }
+function markedAt(k){
+  var a = dayAtt(), n = 0;
+  for (var id in a){ if (a[id].at === k) n++; }
+  return n;
+}
+
+/* ---------- 3. SCREENS ---------- */
+var cur = null, me = null, scanner = null, scanAbort = null, linkMode = false;
+function show(id){
+  ["scLogin","scHome","scMark","scChart","scReport","scSetup"].forEach(function(s){
+    var el = $(s); if (el) el.className = (s===id ? "on" : "");
+  });
+  var map = {scHome:"scHome", scMark:"scHome", scChart:"scChart", scReport:"scReport", scSetup:"scSetup"};
+  [].forEach.call($("nav").children, function(b){ b.className = (map[id]===b.dataset.sc ? "on" : ""); });
+  $("nav").style.display = (id==="scLogin" ? "none" : "flex");
+  if (id==="scChart") drawChart();
+  if (id==="scReport") drawReport();
+  if (id==="scSetup") drawSetup();
+  if (id==="scHome") drawHome();
+  window.scrollTo(0,0);
+}
+function msg(el, kind, txt){ $(el).innerHTML = txt ? '<div class="msg '+kind+'">'+esc(txt)+'</div>' : ""; }
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+/* login */
+function drawLogin(){
+  var sel = $("engSel"); sel.innerHTML = "";
+  ENG.forEach(function(e){
+    var o = document.createElement("option");
+    o.value = e.id; o.textContent = e.name + " - " + e.role + " (" + e.p.length + " location" + (e.p.length>1?"s":"") + ")";
+    sel.appendChild(o);
+  });
+  var top = (window.top === window.self);
+  var sec = (location.protocol === "https:" || location.hostname === "localhost" || location.protocol === "file:");
+  var nfc = ("NDEFReader" in window);
+  $("envBox").innerHTML =
+    line("Page opened directly", top) +
+    line("Secure address (https)", sec) +
+    line("Browser can read NFC", nfc) +
+    (nfc && top ? '<div class="msg ok">This phone can take NFC attendance.</div>'
+      : '<div class="msg warn">NFC will not work here. Open this page directly in Chrome on an Android phone, by typing the address. You can still mark attendance by hand.</div>');
+}
+function line(t, ok){
+  return '<div class="chk" style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+t+'</span><span class="'+(ok?"ok":"bad")+'" style="font-weight:700;color:'+(ok?"var(--green)":"var(--red)")+'">'+(ok?"Yes":"No")+'</span></div>';
+}
+
+/* home */
+function drawHome(){
+  if (!me) return;
+  $("whoBar").textContent = me.name + " - " + me.role + " - " + S.day;
+  $("homeTtl").textContent = "My locations (" + me.p.length + ")";
+  var box = $("locList"); box.innerHTML = "";
+  var mine = 0, mk = 0;
+  me.p.forEach(function(k){
+    var p = PROJ[k]; if (!p) return;
+    var tot = projWorkers(k).length, n = markedAt(k);
+    mine += tot; mk += n;
+    var b = document.createElement("button");
+    b.className = "loc" + (tot>0 && n>=tot ? " full" : "");
+    b.innerHTML = '<div class="lc">'+esc(p.code)+' <span class="pill '+(n>=tot&&tot>0?"g":(n>0?"a":""))+'">'+n+' / '+tot+'</span></div>'+
+      '<div class="ld">'+esc(p.name)+' &middot; '+esc(DIVOF[k])+'</div>'+
+      '<div class="bar"><i style="width:'+(tot?Math.round(n*100/tot):0)+'%"></i></div>';
+    b.onclick = function(){ openMark(k); };
+    box.appendChild(b);
+  });
+  $("hMarked").textContent = mk;
+  $("hMy").textContent = mine;
+  $("hAll").textContent = Object.keys(dayAtt()).length;
+}
+
+/* mark screen */
+function openMark(k){
+  cur = k;
+  var p = PROJ[k];
+  $("mkCode").textContent = p.code;
+  $("mkName").textContent = p.name + " - " + DIVOF[k];
+  $("wSearch").value = "";
+  msg("markMsg","","");
+  drawList();
+  show("scMark");
+}
+function drawList(){
+  var p = PROJ[cur], a = dayAtt(), q = ($("wSearch").value||"").toLowerCase().trim();
+  var ws = projWorkers(cur);
+  var tot = ws.length, n = markedAt(cur);
+  $("mkCount").textContent = n + " / " + tot;
+  $("mkBar").style.width = (tot?Math.round(n*100/tot):0) + "%";
+  var ul = $("wList"); ul.innerHTML = "";
+  var vis = ws.filter(function(w){
+    if (!q) return true;
+    return (w.name+" "+w.id+" "+w.emp+" "+w.trade+" "+w.co).toLowerCase().indexOf(q) >= 0;
+  });
+  /* men from other projects who tapped here */
+  var extra = S.workers.filter(function(w){ return w.proj !== cur && a[w.id] && a[w.id].at === cur; });
+  vis = extra.concat(vis);
+  if (!vis.length){ ul.innerHTML = '<li class="mut">No worker found</li>'; return; }
+  vis.slice(0,400).forEach(function(w){
+    var r = a[w.id], here = r && r.at === cur;
+    var li = document.createElement("li");
+    li.className = here ? "mk" : "";
+    var tail = here ? ('<span class="pill g">'+hhmm(r.t)+'</span>')
+      : (r ? '<span class="pill a">at '+esc(PROJ[r.at]?PROJ[r.at].code:r.at)+'</span>' : '<span class="pill">absent</span>');
+    var from = (w.proj !== cur) ? ' <span class="pill o">from '+esc(PROJ[w.proj]?PROJ[w.proj].code:w.proj)+'</span>' : '';
+    li.innerHTML = '<span class="tick">'+(here?"&#10003;":"")+'</span>'+
+      '<span class="nm"><b>'+esc(w.name)+from+'</b><span>'+esc(w.id)+' &middot; '+esc(w.trade)+' &middot; '+esc(w.co)+'</span></span>'+tail;
+    li.onclick = function(){ toggle(w); };
+    ul.appendChild(li);
+  });
+}
+function toggle(w){
+  var a = dayAtt(), r = a[w.id];
+  if (r && r.at === cur){
+    if (!confirm("Remove attendance of " + w.name + "?")) return;
+    delete a[w.id];
+    msg("markMsg","warn", w.name + " removed.");
+  } else {
+    a[w.id] = { t: Date.now(), at: cur, by: me.id };
+    msg("markMsg","ok", w.name + " marked present at " + PROJ[cur].code + " - " + hhmm(a[w.id].t));
+  }
+  save(); drawList();
+}
+function markById(txt){
+  txt = (txt||"").trim();
+  if (!txt) return;
+  var low = txt.toLowerCase();
+  var w = null;
+  for (var i=0;i<S.workers.length;i++){
+    var x = S.workers[i];
+    if (x.id.toLowerCase() === low || x.emp === txt){ w = x; break; }
+  }
+  if (!w){ msg("markMsg","bad","No worker with ID " + txt); beep(false); return; }
+  var a = dayAtt();
+  if (a[w.id] && a[w.id].at === cur){
+    msg("markMsg","warn", w.name + " was already marked at " + hhmm(a[w.id].t));
+    return;
+  }
+  a[w.id] = { t: Date.now(), at: cur, by: me.id };
+  save(); drawList(); beep(true);
+  var extra = (w.proj !== cur) ? " (his own location is " + (PROJ[w.proj]?PROJ[w.proj].code:w.proj) + ")" : "";
+  msg("markMsg","ok", w.name + " - " + w.trade + " marked present" + extra);
+}
+function beep(ok){
+  try { if (navigator.vibrate) navigator.vibrate(ok ? 80 : [60,60,60]); } catch(e){}
+}
+
+/* ---------- 4. NFC ---------- */
+function startScan(){
+  if (!("NDEFReader" in window)){
+    setScan(false, "This browser cannot read NFC. Use Chrome on an Android phone.");
+    return;
+  }
+  try {
+    scanner = new NDEFReader();
+    scanAbort = ("AbortController" in window) ? new AbortController() : null;
+    scanner.scan(scanAbort ? {signal:scanAbort.signal} : undefined).then(function(){
+      setScan(true, "Ready - touch a tag to the back of the phone");
+    }).catch(function(e){
+      setScan(false, why(e));
+    });
+    scanner.onreadingerror = function(){ setScan(true, "Tag could not be read, try again"); beep(false); };
+    scanner.onreading = function(ev){ onTag(ev); };
+  } catch(e){ setScan(false, why(e)); }
+}
+function onTag(ev){
+  var text = "", sn = ev.serialNumber || "";
+  try {
+    var dec = new TextDecoder();
+    ev.message.records.forEach(function(r){
+      if (!text && (r.recordType === "text" || r.recordType === "url")) text = dec.decode(r.data).trim();
+    });
+  } catch(e){}
+  if (linkMode){ finishLink(sn, text); return; }
+  var id = text || (sn ? S.tags[sn] : "");
+  if (text && sn){
+    var bound = S.tags[sn];
+    if (!bound){ S.tags[sn] = text; save(); }
+    else if (bound !== text){
+      msg("markMsg","warn","This tag was linked to " + bound + " but now carries " + text + ". Check the tag before marking.");
+    }
+    for (var sx in S.tags){
+      if (sx !== sn && S.tags[sx] === text){
+        msg("markMsg","warn","The ID " + text + " is written on more than one tag. One of them must be erased.");
+        break;
+      }
+    }
+  }
+  if (!id && sn){
+    $("scRead").textContent = "Unknown tag " + sn;
+    msg("markMsg","warn","This tag is not linked to any worker. Go to Setup and link it, or write the EGA ID on the tag.");
+    beep(false);
+    return;
+  }
+  $("scRead").textContent = (text ? text : id) + (sn ? "  [" + sn.slice(0,11) + "]" : "");
+  markById(id);
+}
+function setScan(on, t){
+  $("scDot").className = "dot" + (on ? " live" : "");
+  $("scState").textContent = on ? "NFC reader is ON" : "NFC reader is off";
+  $("scRead").textContent = t;
+  $("bScan").disabled = on; $("bStop").disabled = !on;
+}
+function why(e){
+  var n = e && e.name ? e.name : "Error";
+  if (n === "NotAllowedError") return "Permission not given. Allow NFC for this site, and switch NFC on in phone settings.";
+  if (n === "NotSupportedError") return "NFC is off or this phone has no NFC.";
+  if (n === "NotReadableError") return "NFC is busy. Close other NFC apps and try again.";
+  if (n === "SecurityError") return "Open this page directly in Chrome, not inside another app.";
+  return n + ": " + (e && e.message ? e.message : "");
+}
+function stopScan(){
+  try { if (scanAbort) scanAbort.abort(); } catch(e){}
+  scanAbort = null; scanner = null;
+  setScan(false, "NFC reader stopped");
+}
+
+/* link a tag to a worker */
+function openLink(){
+  var h = '<h2>Link a tag</h2><p class="mut">Choose the worker, press Read tag, then touch his tag to the phone.</p>'+
+    '<input id="lkS" placeholder="Search worker by name or ID" autocomplete="off">'+
+    '<ul class="wl" id="lkL" style="max-height:260px;overflow:auto"></ul>'+
+    '<div id="lkSel" class="msg info" style="display:none"></div>'+
+    '<div class="row" style="margin-top:8px"><button class="b" id="lkGo" disabled>Read tag</button><button class="b sec" id="lkX">Close</button></div>'+
+    '<div id="lkM"></div>';
+  $("sheetBody").innerHTML = h; $("sheet").className = "sh on";
+  var picked = null;
+  function fill(){
+    var q = ($("lkS").value||"").toLowerCase().trim(), ul = $("lkL");
+    ul.innerHTML = "";
+    if (q.length < 2){ ul.innerHTML = '<li class="mut">Type at least 2 letters</li>'; return; }
+    S.workers.filter(function(w){ return (w.name+" "+w.id+" "+w.emp).toLowerCase().indexOf(q)>=0; }).slice(0,25).forEach(function(w){
+      var li = document.createElement("li");
+      li.innerHTML = '<span class="nm"><b>'+esc(w.name)+'</b><span>'+esc(w.id)+' &middot; '+esc(w.trade)+'</span></span>';
+      li.onclick = function(){
+        picked = w; $("lkGo").disabled = false;
+        $("lkSel").style.display = "block"; $("lkSel").textContent = "Selected: " + w.name + " (" + w.id + ")";
+      };
+      ul.appendChild(li);
+    });
+  }
+  $("lkS").oninput = fill; fill();
+  $("lkX").onclick = function(){ linkMode = false; $("sheet").className = "sh"; drawSetup(); };
+  $("lkGo").onclick = function(){
+    if (!picked) return;
+    linkMode = { w: picked };
+    if (!("NDEFReader" in window)){ $("lkM").innerHTML = '<div class="msg bad">This browser cannot read NFC.</div>'; linkMode=false; return; }
+    try {
+      var r = new NDEFReader();
+      r.scan().then(function(){ $("lkM").innerHTML = '<div class="msg info">Touch the tag now...</div>'; })
+       .catch(function(e){ $("lkM").innerHTML = '<div class="msg bad">'+esc(why(e))+'</div>'; linkMode=false; });
+      r.onreading = function(ev){ onTag(ev); };
+    } catch(e){ $("lkM").innerHTML = '<div class="msg bad">'+esc(why(e))+'</div>'; linkMode=false; }
+  };
+}
+function finishLink(sn, text){
+  var w = linkMode.w; linkMode = false;
+  if (!sn){ $("lkM").innerHTML = '<div class="msg bad">Tag has no serial number.</div>'; return; }
+  S.tags[sn] = w.id; save(); beep(true);
+  $("lkM").innerHTML = '<div class="msg ok">Tag '+esc(sn.slice(0,11))+' linked to '+esc(w.name)+'</div>';
+  drawSetup();
+}
+
+/* ---------- 4b. TAG TOOL: read / write / erase / lock ---------- */
+function openTagTool(){
+  var h = '<h2>Tag tool</h2>'+
+    '<p class="mut">Hold the tag flat on the back of the phone for 2 seconds after pressing a button.</p>'+
+    '<div class="card" style="margin:0 0 10px"><h3>1. Read</h3>'+
+      '<button class="b sec" id="ttRead">Read tag</button>'+
+      '<div id="ttReadOut"></div></div>'+
+    '<div class="card" style="margin:0 0 10px"><h3>2. Write an ID</h3>'+
+      '<input id="ttId" placeholder="EGA ID, e.g. EGA10001" autocomplete="off">'+
+      '<div style="height:8px"></div>'+
+      '<button class="b" id="ttWrite">Write to tag</button>'+
+      '<div id="ttWriteOut"></div></div>'+
+    '<div class="card" style="margin:0 0 10px"><h3>3. Erase</h3>'+
+      '<p class="mut">Removes everything written on the tag. The tag stays usable and can be written again.</p>'+
+      '<button class="b warn" id="ttErase">Erase tag</button>'+
+      '<div id="ttEraseOut"></div></div>'+
+    '<div class="card" style="margin:0 0 10px"><h3>4. Lock &mdash; permanent</h3>'+
+      '<p class="mut">A locked tag can never be written or erased again. Do not lock your sample tags.</p>'+
+      '<label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="ttOk" style="width:20px;min-height:20px"> <span>I understand this cannot be undone</span></label>'+
+      '<div style="height:8px"></div>'+
+      '<button class="b warn" id="ttLock" disabled>Lock tag for ever</button>'+
+      '<div id="ttLockOut"></div></div>'+
+    '<button class="b sec" id="ttX">Close</button>';
+  $("sheetBody").innerHTML = h; $("sheet").className = "sh on";
+  $("ttX").onclick = function(){ $("sheet").className = "sh"; drawSetup(); };
+  $("ttOk").onchange = function(){ $("ttLock").disabled = !$("ttOk").checked; };
+
+  function guard(outId){
+    if (!("NDEFReader" in window)){
+      msg(outId,"bad","This browser cannot use NFC. Use Chrome on an Android phone, with the page opened directly.");
+      return null;
+    }
+    return new NDEFReader();
+  }
+  $("ttRead").onclick = function(){
+    var r = guard("ttReadOut"); if (!r) return;
+    msg("ttReadOut","info","Touch the tag now...");
+    r.scan().then(function(){
+      r.onreading = function(ev){
+        var txt = "", n = 0, dec = new TextDecoder();
+        try { ev.message.records.forEach(function(rc){ n++; if (rc.recordType==="text"||rc.recordType==="url"){ try{ txt += dec.decode(rc.data)+" "; }catch(e){} } }); } catch(e){}
+        var w = null, who = "";
+        if (txt.trim()){ w = S.workers.filter(function(x){ return x.id.toLowerCase() === txt.trim().toLowerCase(); })[0]; }
+        if (!w && S.tags[ev.serialNumber]){ var bid = S.tags[ev.serialNumber]; w = S.workers.filter(function(x){ return x.id === bid; })[0]; who = " (by linked serial)"; }
+        var body = "Serial: " + (ev.serialNumber||"-") + "\nRecords: " + n + "\nContent: " + (txt.trim() || "empty") + (w ? "\nWorker: " + w.name + " - " + w.trade + who : "\nWorker: not found");
+        $("ttReadOut").innerHTML = '<pre>'+esc(body)+'</pre>';
+        beep(true);
+      };
+      r.onreadingerror = function(){ msg("ttReadOut","bad","Tag could not be read. Move it slowly on the back of the phone."); };
+    }).catch(function(e){ msg("ttReadOut","bad", why(e)); });
+  };
+  $("ttWrite").onclick = function(){
+    var v = ($("ttId").value||"").trim();
+    if (!v){ msg("ttWriteOut","bad","Type the ID first."); return; }
+    var w = S.workers.filter(function(x){ return x.id.toLowerCase() === v.toLowerCase(); })[0];
+    if (!w && !confirm("No worker has the ID " + v + ". Write it anyway?")) return;
+    var r = guard("ttWriteOut"); if (!r) return;
+    msg("ttWriteOut","info","Touch the tag now and hold it still...");
+    r.write({ records: [{ recordType: "text", lang: "en", data: v }] }).then(function(){
+      msg("ttWriteOut","ok", v + " written" + (w ? " for " + w.name : "") + ". Read the tag once to check.");
+      beep(true);
+    }).catch(function(e){ msg("ttWriteOut","bad", why(e)); beep(false); });
+  };
+  $("ttErase").onclick = function(){
+    if (!confirm("Erase everything on this tag?")) return;
+    var r = guard("ttEraseOut"); if (!r) return;
+    msg("ttEraseOut","info","Touch the tag now and hold it still...");
+    r.write({ records: [{ recordType: "empty" }] }).then(function(){
+      msg("ttEraseOut","ok","Tag erased. It is empty now and can be written again.");
+      beep(true);
+    }).catch(function(e){ msg("ttEraseOut","bad", why(e)); beep(false); });
+  };
+  $("ttLock").onclick = function(){
+    if (!("NDEFReader" in window)){ msg("ttLockOut","bad","This browser cannot use NFC."); return; }
+    if (!("makeReadOnly" in NDEFReader.prototype)){ msg("ttLockOut","bad","This browser cannot lock tags."); return; }
+    if (prompt("Type LOCK to confirm. A locked tag can never be erased.") !== "LOCK") { msg("ttLockOut","warn","Locking cancelled."); return; }
+    var r = new NDEFReader();
+    msg("ttLockOut","info","Touch the tag now...");
+    r.makeReadOnly().then(function(){ msg("ttLockOut","ok","Tag locked for ever."); })
+     .catch(function(e){ msg("ttLockOut","bad", why(e)); });
+  };
+}
+
+/* ---------- 5. CHART ---------- */
+var chartMineOnly = false;
+function drawChart(){
+  var a = dayAtt(), tot = S.workers.length, pres = Object.keys(a).length;
+  $("chTotal").textContent = tot;
+  $("chSub").textContent = pres + " present · " + (tot-pres) + " absent · " + S.day;
+  $("chBar").style.width = (tot?Math.round(pres*100/tot):0) + "%";
+  var box = $("chDivs"); box.innerHTML = "";
+  ORG.forEach(function(d){
+    var keys = d.projects.map(function(p){ return p.key; });
+    if (chartMineOnly && me && !keys.some(function(k){ return me.p.indexOf(k)>=0; })) return;
+    var dTot = 0, dPre = 0;
+    keys.forEach(function(k){ dTot += projWorkers(k).length; dPre += markedAt(k); });
+    var dv = document.createElement("div");
+    dv.className = "dv";
+    var html = '<h4>'+esc(d.div)+'</h4><div class="dn">'+dPre+' / '+dTot+'</div>'+
+      '<div class="bar"><i style="width:'+(dTot?Math.round(dPre*100/dTot):0)+'%"></i></div>';
+    d.projects.forEach(function(p){
+      var t = projWorkers(p.key).length, n = markedAt(p.key);
+      var cls = (t>0 && n>=t) ? " full" : (n>0 ? " part" : "");
+      var mineTag = (me && me.p.indexOf(p.key)>=0) ? ' <span class="pill o">mine</span>' : '';
+      html += '<div class="pj'+cls+'" data-k="'+p.key+'">'+
+        '<div class="pc"><span>'+esc(p.code)+mineTag+'</span><span>'+n+' / '+t+'</span></div>'+
+        '<div class="pm">'+esc(p.name)+'</div>'+
+        '<div class="bar"><i style="width:'+(t?Math.round(n*100/t):0)+'%"></i></div></div>';
+    });
+    dv.innerHTML = html;
+    [].forEach.call(dv.querySelectorAll(".pj"), function(el){
+      el.onclick = function(){ openProjSheet(el.dataset.k); };
+    });
+    box.appendChild(dv);
+  });
+}
+function openProjSheet(k){
+  var p = PROJ[k], a = dayAtt(), ws = projWorkers(k);
+  var h = '<h2>'+esc(p.code)+'</h2><div class="mut">'+esc(p.name)+' &middot; '+esc(DIVOF[k])+'</div>'+
+    '<div class="msg info">'+markedAt(k)+' of '+ws.length+' marked</div><ul class="wl">';
+  ws.forEach(function(w){
+    var r = a[w.id], here = r && r.at === k;
+    h += '<li class="'+(here?"mk":"")+'"><span class="tick">'+(here?"&#10003;":"")+'</span>'+
+      '<span class="nm"><b>'+esc(w.name)+'</b><span>'+esc(w.id)+' &middot; '+esc(w.trade)+' &middot; '+esc(w.co)+'</span></span>'+
+      (here?'<span class="pill g">'+hhmm(r.t)+'</span>':(r?'<span class="pill a">at '+esc(PROJ[r.at]?PROJ[r.at].code:r.at)+'</span>':'<span class="pill">absent</span>'))+'</li>';
+  });
+  h += '</ul><div style="height:10px"></div><button class="b sec" id="shX">Close</button>';
+  $("sheetBody").innerHTML = h; $("sheet").className = "sh on";
+  $("shX").onclick = function(){ $("sheet").className = "sh"; };
+}
+
+/* ---------- 6. REPORT ---------- */
+function drawReport(){
+  var a = dayAtt(), tot = S.workers.length, pres = Object.keys(a).length;
+  $("repDate").textContent = "Date " + S.day;
+  $("rPres").textContent = pres; $("rAbs").textContent = tot - pres;
+  $("rPct").textContent = (tot?Math.round(pres*100/tot):0) + "%";
+  var tb = $("repTbl").querySelector("tbody"); tb.innerHTML = "";
+  ORG.forEach(function(d){
+    var t = 0, n = 0;
+    d.projects.forEach(function(p){ t += projWorkers(p.key).length; n += markedAt(p.key); });
+    var tr = document.createElement("tr");
+    tr.innerHTML = '<td>'+esc(d.div)+'</td><td class="n">'+t+'</td><td class="n" style="color:var(--green);font-weight:700">'+n+'</td><td class="n">'+(t-n)+'</td>';
+    tb.appendChild(tr);
+  });
+  var mv = [];
+  S.workers.forEach(function(w){ var r = a[w.id]; if (r && r.at !== w.proj) mv.push(w.name+" ("+w.id+") "+(PROJ[w.proj]?PROJ[w.proj].code:w.proj)+" → "+(PROJ[r.at]?PROJ[r.at].code:r.at)); });
+  $("repMove").innerHTML = mv.length ? mv.map(esc).join("<br>") : "None";
+}
+function summaryText(){
+  var a = dayAtt(), tot = S.workers.length, pres = Object.keys(a).length;
+  var L = ["PFC ATTENDANCE - " + S.day, "Total " + tot + " | Present " + pres + " | Absent " + (tot-pres), ""];
+  ORG.forEach(function(d){
+    var t=0,n=0; d.projects.forEach(function(p){ t+=projWorkers(p.key).length; n+=markedAt(p.key); });
+    L.push(d.div + ": " + n + "/" + t);
+    d.projects.forEach(function(p){
+      var pt = projWorkers(p.key).length, pn = markedAt(p.key);
+      L.push("   " + p.code + " " + pn + "/" + pt);
+    });
+  });
+  return L.join("\n");
+}
+function csvText(){
+  var a = dayAtt(), L = ["Date,WorkerID,EmpNo,Name,Trade,Company,HomeProject,MarkedAt,Time,MarkedBy,Status"];
+  S.workers.forEach(function(w){
+    var r = a[w.id];
+    L.push([S.day, w.id, w.emp, q(w.name), q(w.trade), q(w.co), (PROJ[w.proj]?PROJ[w.proj].code:w.proj),
+      r?(PROJ[r.at]?PROJ[r.at].code:r.at):"", r?hhmm(r.t):"", r?r.by:"", r?"Present":"Absent"].join(","));
+  });
+  return L.join("\n");
+  function q(s){ return '"'+String(s).replace(/"/g,'""')+'"'; }
+}
+
+/* ---------- 7. SETUP ---------- */
+function drawSetup(){
+  $("verSet").textContent = VER;
+  $("tagCount").textContent = Object.keys(S.tags).length + " tags linked";
+  $("dayIn").value = S.day;
+}
+
+/* ---------- 8. EVENTS ---------- */
+function init(){
+  load();
+  save();
+  $("verTop").textContent = "v" + VER;
+  drawLogin();
+  show("scLogin");
+
+  $("bLogin").onclick = function(){
+    var e = ENG.filter(function(x){ return x.id === $("engSel").value; })[0];
+    if (!e) return;
+    if ($("pinIn").value !== pinOf(e)){ msg("loginMsg","bad","Wrong PIN"); return; }
+    me = e; msg("loginMsg","","");
+    show("scHome");
+  };
+  $("pinIn").onkeydown = function(ev){ if (ev.key === "Enter") $("bLogin").click(); };
+  $("bLogout").onclick = function(){ me = null; $("pinIn").value=""; $("whoBar").textContent="Not signed in"; show("scLogin"); };
+  $("bBack").onclick = function(){ show("scHome"); };
+  $("bScan").onclick = startScan;
+  $("bStop").onclick = stopScan;
+  $("bMan").onclick = function(){ markById($("manIn").value); $("manIn").value=""; };
+  $("manIn").onkeydown = function(ev){ if (ev.key === "Enter") $("bMan").click(); };
+  $("wSearch").oninput = drawList;
+  $("bChartRefresh").onclick = drawChart;
+  $("bChartAll").onclick = function(){ chartMineOnly = !chartMineOnly; drawChart(); };
+  $("bCopy").onclick = function(){
+    var t = summaryText();
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(function(){ msg("repMsg","ok","Summary copied."); }, show2);
+    else show2();
+    function show2(){ $("repPre").style.display="block"; $("repPre").textContent = t; msg("repMsg","info","Copy the text below."); }
+  };
+  $("bCsv").onclick = function(){
+    var b = new Blob([csvText()], {type:"text/csv"});
+    var u = URL.createObjectURL(b), a2 = document.createElement("a");
+    a2.href = u; a2.download = "PFC_attendance_" + S.day + ".csv"; a2.click();
+    setTimeout(function(){ URL.revokeObjectURL(u); }, 2000);
+  };
+  $("bLink").onclick = openLink;
+  $("bTool").onclick = openTagTool;
+  $("bTagClear").onclick = function(){
+    if (!confirm("Remove every tag link?")) return;
+    S.tags = {}; save(); drawSetup(); msg("setMsg","warn","All tag links removed.");
+  };
+  $("bPin").onclick = function(){
+    if (!me){ msg("setMsg","bad","Sign in first."); return; }
+    var v = ($("pinNew").value||"").trim();
+    if (v.length < 4){ msg("setMsg","bad","PIN must be at least 4 digits."); return; }
+    S.pins[me.id] = v; save(); $("pinNew").value=""; msg("setMsg","ok","PIN changed.");
+  };
+  $("dayIn").onchange = function(){ S.day = $("dayIn").value || today(); save(); drawHome(); };
+  $("bReset").onclick = function(){
+    if (!confirm("Clear all attendance of " + S.day + "?")) return;
+    S.att[S.day] = {}; save(); drawSetup(); drawHome(); msg("setMsg","warn","Attendance of " + S.day + " cleared.");
+  };
+  $("bExp").onclick = function(){
+    $("impBox").value = S.workers.map(function(w){ return [w.id,w.name,w.trade,w.co,w.proj].join(", "); }).join("\n");
+    msg("impMsg","info","Current list placed in the box. Copy it out.");
+  };
+  $("bImp").onclick = function(){
+    var rows = ($("impBox").value||"").split(/\r?\n/).filter(function(l){ return l.trim(); });
+    if (rows.length < 2){ msg("impMsg","bad","Paste at least 2 lines."); return; }
+    var out = [], bad = 0;
+    rows.forEach(function(l, i){
+      var c = l.split(",").map(function(x){ return x.trim(); });
+      if (c.length < 5 || !c[0]){ bad++; return; }
+      var key = c[4];
+      if (!PROJ[key]){ bad++; return; }
+      out.push({ id:c[0], emp:c[0], name:c[1], trade:c[2], co:c[3], proj:key, div:DIVOF[key] });
+    });
+    if (!out.length){ msg("impMsg","bad","No usable line. Project key must match a code in the chart."); return; }
+    if (!confirm("Replace " + S.workers.length + " workers with " + out.length + "?")) return;
+    S.workers = out; S.att = {}; save();
+    msg("impMsg","ok", out.length + " workers loaded" + (bad ? ", " + bad + " lines skipped" : "") + ".");
+    drawHome();
+  };
+  $("nav").onclick = function(ev){
+    var b = ev.target.closest("button"); if (!b || !me) return;
+    show(b.dataset.sc);
+  };
+  $("sheet").onclick = function(ev){ if (ev.target === $("sheet")){ linkMode = false; $("sheet").className = "sh"; } };
+}
+init();
+})();
+</script>
+</body>
+</html>
