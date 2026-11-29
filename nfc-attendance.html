@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PFC NFC Attendance v1.5</title>
+<title>PFC NFC Attendance v1.6</title>
 <style>
 :root{
  --navy:#14213d; --navy2:#1d2d50; --ink:#14213d; --mut:#5b6575; --line:#d5dae3;
@@ -103,7 +103,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 </head>
 <body>
 <header>
-  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.5</span></div>
+  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.6</span></div>
   <div class="who" id="whoBar">Not signed in &middot; standalone sample, not linked to any other system</div>
 </header>
 
@@ -142,10 +142,14 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 <section id="scHome">
   <div class="scan">
     <div class="st"><span class="dot" id="hDot"></span><span id="hState">NFC reader is off</span></div>
-    <div class="rd" id="hRead">Press Start once, then keep the phone on the table. Workers tap one after another.</div>
+    <div class="rd" id="hRead">Press Start once, then keep the phone on the table. Every tap is marked, wherever the worker belongs.</div>
     <div class="row" style="margin-top:10px">
       <button class="b go" id="bHScan">Start NFC</button>
       <button class="b sec" id="bHStop" disabled>Stop</button>
+    </div>
+    <div style="margin-top:10px;text-align:left">
+      <label for="hAt" style="color:#cfd6e4">I am taking attendance at</label>
+      <select id="hAt"></select>
     </div>
   </div>
   <div id="hTapMsg"></div>
@@ -245,6 +249,10 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
     <table id="repTbl"><thead><tr><th>Division</th><th class="n">Total</th><th class="n">Present</th><th class="n">Absent</th></tr></thead><tbody></tbody></table>
   </div>
   <div class="card">
+    <h3>Worked away from their own location</h3>
+    <div id="repAway" class="mut">None</div>
+  </div>
+  <div class="card">
     <h3>Transfers in force today</h3>
     <div id="repMove" class="mut">None</div>
   </div>
@@ -300,7 +308,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
     </div>
     <div id="impMsg"></div>
   </div>
-  <div class="foot">PFC NFC Attendance v1.5 &middot; sample build</div>
+  <div class="foot">PFC NFC Attendance v1.6 &middot; sample build</div>
 </section>
 
 </main>
@@ -309,7 +317,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 <script>
 (function(){
 "use strict";
-var VER = "1.5";
+var VER = "1.6";
 var KEY = "pfcnfc_v1";
 var $ = function(id){ return document.getElementById(id); };
 
@@ -499,6 +507,27 @@ function markedAt(k){
   for (var id in a){ if (a[id].at === k) n++; }
   return n;
 }
+/* men of this location who are present, wherever they worked */
+function markedOwn(k){
+  var a = dayAtt(), n = 0;
+  S.workers.forEach(function(w){ if (effProj(w) === k && a[w.id]) n++; });
+  return n;
+}
+/* men of other locations who worked here today */
+function visitorsAt(k){
+  var a = dayAtt();
+  return S.workers.filter(function(w){ return effProj(w) !== k && a[w.id] && a[w.id].at === k; });
+}
+/* men of this location who worked somewhere else today */
+function awayFrom(k){
+  var a = dayAtt();
+  return S.workers.filter(function(w){ return effProj(w) === k && a[w.id] && a[w.id].at !== k; });
+}
+function whereAmI(){
+  if (cur) return cur;
+  if (S.atLoc && me && me.p.indexOf(S.atLoc) >= 0) return S.atLoc;
+  return (me && me.p.length) ? me.p[0] : null;
+}
 
 /* ---------- 3. SCREENS ---------- */
 var cur = null, me = null, scanner = null, scanAbort = null, linkMode = false;
@@ -548,15 +577,28 @@ function drawHome(){
   if (!me) return;
   $("whoBar").textContent = me.name + " - " + me.role + " - " + S.day;
   $("homeTtl").textContent = "My locations (" + me.p.length + ")";
+  var sel = $("hAt");
+  if (sel && sel.options.length !== me.p.length){
+    sel.innerHTML = "";
+    me.p.forEach(function(k){
+      var o = document.createElement("option");
+      o.value = k; o.textContent = (PROJ[k]?PROJ[k].code:k) + " - " + (PROJ[k]?PROJ[k].name:"");
+      sel.appendChild(o);
+    });
+    sel.value = whereAmI() || me.p[0];
+  }
   var box = $("locList"); box.innerHTML = "";
   var mine = 0, mk = 0;
   me.p.forEach(function(k){
     var p = PROJ[k]; if (!p) return;
-    var tot = projWorkers(k).length, n = markedAt(k);
+    var tot = projWorkers(k).length, n = markedOwn(k), vis = visitorsAt(k).length, away = awayFrom(k).length;
     mine += tot; mk += n;
     var b = document.createElement("button");
     b.className = "loc" + (tot>0 && n>=tot ? " full" : "");
-    b.innerHTML = '<div class="lc">'+esc(p.code)+' <span class="pill '+(n>=tot&&tot>0?"g":(n>0?"a":""))+'">'+n+' / '+tot+'</span></div>'+
+    var tags = '';
+    if (vis) tags += ' <span class="pill o">+'+vis+' visitor'+(vis>1?'s':'')+'</span>';
+    if (away) tags += ' <span class="pill a">'+away+' away</span>';
+    b.innerHTML = '<div class="lc">'+esc(p.code)+' <span class="pill '+(n>=tot&&tot>0?"g":(n>0?"a":""))+'">'+n+' / '+tot+'</span>'+tags+'</div>'+
       '<div class="ld">'+esc(p.name)+' &middot; '+esc(DIVOF[k])+'</div>'+
       '<div class="bar"><i style="width:'+(tot?Math.round(n*100/tot):0)+'%"></i></div>';
     b.onclick = function(){ openMark(k); };
@@ -580,9 +622,10 @@ function openMark(k){
 }
 function drawList(){
   var p = PROJ[cur], a = dayAtt(), q = ($("wSearch").value||"").toLowerCase().trim();
-  var ws = projWorkers(cur);
-  var tot = ws.length, n = markedAt(cur);
-  $("mkCount").textContent = n + " / " + tot;
+  var ws = visitorsAt(cur).concat(projWorkers(cur));
+  var tot = projWorkers(cur).length, n = markedOwn(cur);
+  var vis = visitorsAt(cur).length, away = awayFrom(cur).length;
+  $("mkCount").textContent = n + " / " + tot + (vis ? "  +" + vis + " visitor" + (vis>1?"s":"") : "") + (away ? "  " + away + " away" : "");
   $("txN").textContent = txHere(cur).length;
   $("mkBar").style.width = (tot?Math.round(n*100/tot):0) + "%";
   var ul = $("wList"); ul.innerHTML = "";
@@ -592,11 +635,13 @@ function drawList(){
   });
   if (!vis.length){ ul.innerHTML = '<li class="mut">No worker found</li>'; return; }
   vis.slice(0,400).forEach(function(w){
-    var r = a[w.id], here = r && r.at === cur;
+    var r = a[w.id], here = r && r.at === cur, own = effProj(w) === cur;
     var li = document.createElement("li");
     li.className = here ? "mk" : "";
-    var tail = here ? ('<span class="pill g">'+hhmm(r.t)+'</span>') : '<span class="pill">absent</span>';
-    var from = (w.proj !== cur) ? ' <span class="pill o">transferred from '+esc(PROJ[w.proj]?PROJ[w.proj].code:w.proj)+'</span>' : '';
+    var tail = here ? ('<span class="pill g">'+hhmm(r.t)+'</span>')
+      : (r ? '<span class="pill a">worked at '+esc(PROJ[r.at]?PROJ[r.at].code:r.at)+'</span>' : '<span class="pill">absent</span>');
+    var from = !own ? ' <span class="pill o">visitor from '+esc(PROJ[effProj(w)]?PROJ[effProj(w)].code:effProj(w))+'</span>'
+      : ((w.proj !== cur) ? ' <span class="pill o">transferred from '+esc(PROJ[w.proj]?PROJ[w.proj].code:w.proj)+'</span>' : '');
     li.innerHTML = '<span class="tick">'+(here?"&#10003;":"")+'</span>'+
       '<span class="nm"><b>'+esc(w.name)+from+'</b><span>'+esc(w.id)+' &middot; '+esc(w.trade)+' &middot; '+esc(w.co)+'</span></span>'+tail;
     li.onclick = function(){ toggle(w); };
@@ -604,7 +649,6 @@ function drawList(){
   });
 }
 function toggle(w){
-  if (effProj(w) !== cur){ markById(w.id); return; }
   var a = dayAtt(), r = a[w.id];
   if (r && r.at === cur){
     if (!confirm("Remove attendance of " + w.name + "?")) return;
@@ -628,30 +672,20 @@ function markById(txt){
   }
   if (!w){ msg(MB,"bad","No worker with ID " + txt); logTap(txt, "unknown ID", false, "not in the list"); beep(false); return; }
   var home = effProj(w), homeCode = PROJ[home] ? PROJ[home].code : home;
-  if (me.p.indexOf(home) < 0){
-    var head = '<div class="msg bad">' + esc(w.name + " belongs to " + homeCode + ", which is not one of your locations. He cannot be marked until he is transferred to you.") + '</div>';
-    if (cur){
-      head += '<div style="height:8px"></div><button class="b" id="bTxQuick">Transfer ' + esc(w.name) + ' to ' + esc(PROJ[cur].code) + '</button>';
-    } else {
-      head += '<div class="mut" style="margin-top:6px">Open the location you want him at, then use Transfer a worker here.</div>';
-    }
-    $(MB).innerHTML = head;
-    if (cur && $("bTxQuick")) $("bTxQuick").onclick = function(){ openTransfer(w); };
-    logTap(w.name, homeCode, false, "not your location");
-    beep(false);
-    return;
-  }
+  var at = (me.p.indexOf(home) >= 0) ? home : whereAmI();
+  var atCode = PROJ[at] ? PROJ[at].code : at;
   var a = dayAtt();
   if (a[w.id]){
     msg(MB,"warn", w.name + " was already marked at " + hhmm(a[w.id].t) + " for " + (PROJ[a[w.id].at]?PROJ[a[w.id].at].code:a[w.id].at));
-    logTap(w.name, homeCode, true, "already marked");
     return;
   }
-  a[w.id] = { t: Date.now(), at: home, by: me.id };
+  a[w.id] = { t: Date.now(), at: at, by: me.id };
   save(); beep(true);
-  var extra = (w.proj !== home) ? " (transferred from " + (PROJ[w.proj]?PROJ[w.proj].code:w.proj) + ")" : "";
-  msg(MB,"ok", w.name + " - " + w.trade + " marked present at " + homeCode + extra);
-  logTap(w.name, homeCode + " \u00b7 " + w.trade, true, extra ? "transferred" : "");
+  if (at !== home){
+    msg(MB,"warn", w.name + " - " + w.trade + " marked present. He belongs to " + homeCode + " but worked at " + atCode + ". This is recorded as a variation.");
+  } else {
+    msg(MB,"ok", w.name + " - " + w.trade + " marked present at " + homeCode);
+  }
   refreshOpen();
 }
 function beep(ok){
@@ -968,17 +1002,17 @@ function drawChart(){
     var keys = d.projects.map(function(p){ return p.key; });
     if (chartMineOnly && me && !keys.some(function(k){ return me.p.indexOf(k)>=0; })) return;
     var dTot = 0, dPre = 0;
-    keys.forEach(function(k){ dTot += projWorkers(k).length; dPre += markedAt(k); });
+    keys.forEach(function(k){ dTot += projWorkers(k).length; dPre += markedOwn(k); });
     var dv = document.createElement("div");
     dv.className = "dv";
     var html = '<h4>'+esc(d.div)+'</h4><div class="dn">'+dPre+' / '+dTot+'</div>'+
       '<div class="bar"><i style="width:'+(dTot?Math.round(dPre*100/dTot):0)+'%"></i></div>';
     d.projects.forEach(function(p){
-      var t = projWorkers(p.key).length, n = markedAt(p.key);
+      var t = projWorkers(p.key).length, n = markedOwn(p.key), v = visitorsAt(p.key).length;
       var cls = (t>0 && n>=t) ? " full" : (n>0 ? " part" : "");
       var mineTag = (me && me.p.indexOf(p.key)>=0) ? ' <span class="pill o">mine</span>' : '';
       html += '<div class="pj'+cls+'" data-k="'+p.key+'">'+
-        '<div class="pc"><span>'+esc(p.code)+mineTag+'</span><span>'+n+' / '+t+'</span></div>'+
+        '<div class="pc"><span>'+esc(p.code)+mineTag+'</span><span>'+n+' / '+t+(v?' <span class="pill o">+'+v+'</span>':'')+'</span></div>'+
         '<div class="pm">'+esc(p.name)+'</div>'+
         '<div class="bar"><i style="width:'+(t?Math.round(n*100/t):0)+'%"></i></div></div>';
     });
@@ -991,13 +1025,14 @@ function drawChart(){
 }
 function openProjSheet(k){
   var p = PROJ[k], a = dayAtt(), ws = projWorkers(k);
+  var vis = visitorsAt(k);
   var h = '<h2>'+esc(p.code)+'</h2><div class="mut">'+esc(p.name)+' &middot; '+esc(DIVOF[k])+'</div>'+
-    '<div class="msg info">'+markedAt(k)+' of '+ws.length+' marked</div><ul class="wl">';
-  ws.forEach(function(w){
-    var r = a[w.id], here = r && r.at === k;
+    '<div class="msg info">'+markedOwn(k)+' of '+ws.length+' of its own men present'+(vis.length?', '+vis.length+' visitor'+(vis.length>1?'s':''):'')+'</div><ul class="wl">';
+  vis.concat(ws).forEach(function(w){
+    var r = a[w.id], here = r && r.at === k, own = effProj(w) === k;
     h += '<li class="'+(here?"mk":"")+'"><span class="tick">'+(here?"&#10003;":"")+'</span>'+
-      '<span class="nm"><b>'+esc(w.name)+'</b><span>'+esc(w.id)+' &middot; '+esc(w.trade)+' &middot; '+esc(w.co)+'</span></span>'+
-      (here?'<span class="pill g">'+hhmm(r.t)+'</span>':(r?'<span class="pill a">at '+esc(PROJ[r.at]?PROJ[r.at].code:r.at)+'</span>':'<span class="pill">absent</span>'))+'</li>';
+      '<span class="nm"><b>'+esc(w.name)+(own?'':' <span class="pill o">visitor from '+esc(PROJ[effProj(w)]?PROJ[effProj(w)].code:effProj(w))+'</span>')+'</b><span>'+esc(w.id)+' &middot; '+esc(w.trade)+' &middot; '+esc(w.co)+'</span></span>'+
+      (here?'<span class="pill g">'+hhmm(r.t)+'</span>':(r?'<span class="pill a">worked at '+esc(PROJ[r.at]?PROJ[r.at].code:r.at)+'</span>':'<span class="pill">absent</span>'))+'</li>';
   });
   h += '</ul><div style="height:10px"></div><button class="b sec" id="shX">Close</button>';
   $("sheetBody").innerHTML = h; $("sheet").className = "sh on";
@@ -1013,11 +1048,20 @@ function drawReport(){
   var tb = $("repTbl").querySelector("tbody"); tb.innerHTML = "";
   ORG.forEach(function(d){
     var t = 0, n = 0;
-    d.projects.forEach(function(p){ t += projWorkers(p.key).length; n += markedAt(p.key); });
+    d.projects.forEach(function(p){ t += projWorkers(p.key).length; n += markedOwn(p.key); });
     var tr = document.createElement("tr");
     tr.innerHTML = '<td>'+esc(d.div)+'</td><td class="n">'+t+'</td><td class="n" style="color:var(--green);font-weight:700">'+n+'</td><td class="n">'+(t-n)+'</td>';
     tb.appendChild(tr);
   });
+  var aw = [];
+  S.workers.forEach(function(w){
+    var r = a[w.id]; if (!r) return;
+    var home = effProj(w); if (r.at === home) return;
+    var eng = ENG.filter(function(e){ return e.id === r.by; })[0];
+    aw.push(w.name + " (" + w.id + ", " + w.trade + ") belongs to " + (PROJ[home]?PROJ[home].code:home) +
+      " \u00b7 worked at " + (PROJ[r.at]?PROJ[r.at].code:r.at) + " \u00b7 " + hhmm(r.t) + " \u00b7 by " + (eng?eng.name:r.by));
+  });
+  $("repAway").innerHTML = aw.length ? aw.map(esc).join("<br>") : "None";
   var mv = [];
   S.workers.forEach(function(w){
     var m = S.moves[w.id]; if (!m) return;
@@ -1030,23 +1074,28 @@ function drawReport(){
 }
 function summaryText(){
   var a = dayAtt(), tot = S.workers.length, pres = Object.keys(a).length;
-  var L = ["PFC ATTENDANCE - " + S.day, "Total " + tot + " | Present " + pres + " | Absent " + (tot-pres), ""];
+  var away = 0;
+  S.workers.forEach(function(w){ var r = a[w.id]; if (r && r.at !== effProj(w)) away++; });
+  var L = ["PFC ATTENDANCE - " + S.day, "Total " + tot + " | Present " + pres + " | Absent " + (tot-pres) +
+    (away ? " | Worked away from own location " + away : ""), ""];
   ORG.forEach(function(d){
-    var t=0,n=0; d.projects.forEach(function(p){ t+=projWorkers(p.key).length; n+=markedAt(p.key); });
+    var t=0,n=0; d.projects.forEach(function(p){ t+=projWorkers(p.key).length; n+=markedOwn(p.key); });
     L.push(d.div + ": " + n + "/" + t);
     d.projects.forEach(function(p){
-      var pt = projWorkers(p.key).length, pn = markedAt(p.key);
-      L.push("   " + p.code + " " + pn + "/" + pt);
+      var pt = projWorkers(p.key).length, pn = markedOwn(p.key), pv = visitorsAt(p.key).length;
+      L.push("   " + p.code + " " + pn + "/" + pt + (pv ? " (+" + pv + " visitor" + (pv>1?"s":"") + ")" : ""));
     });
   });
   return L.join("\n");
 }
 function csvText(){
-  var a = dayAtt(), L = ["Date,WorkerID,EmpNo,Name,Trade,Company,HomeProject,WorkingAt,Transferred,TransferReason,Time,MarkedBy,Status"];
+  var a = dayAtt(), L = ["Date,WorkerID,EmpNo,Name,Trade,Company,HomeProject,AssignedLocation,WorkedAt,Variation,Transferred,TransferReason,Time,MarkedBy,Status"];
   S.workers.forEach(function(w){
     var r = a[w.id], m = S.moves[w.id], e = effProj(w);
+    var at = r ? r.at : "";
     L.push([S.day, w.id, w.emp, q(w.name), q(w.trade), q(w.co), (PROJ[w.proj]?PROJ[w.proj].code:w.proj),
-      (PROJ[e]?PROJ[e].code:e), m?"Yes":"No", q(m?(m.reason||""):""),
+      (PROJ[e]?PROJ[e].code:e), (at?(PROJ[at]?PROJ[at].code:at):""), (r && at !== e) ? "Yes" : "No",
+      m?"Yes":"No", q(m?(m.reason||""):""),
       r?hhmm(r.t):"", r?r.by:"", r?"Present":"Absent"].join(","));
   });
   return L.join("\n");
@@ -1086,6 +1135,7 @@ function init(){
     save();
     show("scHome");
   };
+  $("hAt").onchange = function(){ S.atLoc = $("hAt").value; save(); };
   $("bHScan").onclick = startScan;
   $("bHStop").onclick = stopScan;
   $("pinIn").onkeydown = function(ev){ if (ev.key === "Enter") $("bLogin").click(); };
