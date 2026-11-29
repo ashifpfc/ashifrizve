@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PFC NFC Attendance v1.2</title>
+<title>PFC NFC Attendance v1.3</title>
 <style>
 :root{
  --navy:#14213d; --navy2:#1d2d50; --ink:#14213d; --mut:#5b6575; --line:#d5dae3;
@@ -103,7 +103,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 </head>
 <body>
 <header>
-  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.2</span></div>
+  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.3</span></div>
   <div class="who" id="whoBar">Not signed in &middot; standalone sample, not linked to any other system</div>
 </header>
 
@@ -178,7 +178,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
       <button class="b sec" id="bTxNew">Transfer a worker here</button>
       <button class="b sec" id="bTxList">Transfers here (<span id="txN">0</span>)</button>
     </div>
-    <div class="mut" style="margin-top:8px">A worker can only be marked at his own location. If he has come from somewhere else, transfer him first.</div>
+    <div class="mut" style="margin-top:8px">Any worker from your own locations can tap here &mdash; he is counted at the location he belongs to. A worker from another engineer's location needs a transfer first.</div>
   </div>
 
   <div class="card">
@@ -287,7 +287,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
     </div>
     <div id="impMsg"></div>
   </div>
-  <div class="foot">PFC NFC Attendance v1.2 &middot; sample build</div>
+  <div class="foot">PFC NFC Attendance v1.3 &middot; sample build</div>
 </section>
 
 </main>
@@ -296,7 +296,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 <script>
 (function(){
 "use strict";
-var VER = "1.2";
+var VER = "1.3";
 var KEY = "pfcnfc_v1";
 var $ = function(id){ return document.getElementById(id); };
 
@@ -610,23 +610,24 @@ function markById(txt){
     if (x.id.toLowerCase() === low || x.emp === txt){ w = x; break; }
   }
   if (!w){ msg("markMsg","bad","No worker with ID " + txt); beep(false); return; }
-  if (effProj(w) !== cur){
-    var ownCode = PROJ[effProj(w)] ? PROJ[effProj(w)].code : effProj(w);
-    $("markMsg").innerHTML = '<div class="msg bad">' + esc(w.name + " belongs to " + ownCode + ". Attendance cannot be marked here until he is transferred.") +
+  var home = effProj(w), homeCode = PROJ[home] ? PROJ[home].code : home;
+  if (home !== cur && me.p.indexOf(home) < 0){
+    $("markMsg").innerHTML = '<div class="msg bad">' + esc(w.name + " belongs to " + homeCode + ", which is not one of your locations. He cannot be marked until he is transferred to you.") +
       '</div><div style="height:8px"></div><button class="b" id="bTxQuick">Transfer ' + esc(w.name) + ' to ' + esc(PROJ[cur].code) + '</button>';
     $("bTxQuick").onclick = function(){ openTransfer(w); };
     beep(false);
     return;
   }
   var a = dayAtt();
-  if (a[w.id] && a[w.id].at === cur){
-    msg("markMsg","warn", w.name + " was already marked at " + hhmm(a[w.id].t));
+  if (a[w.id]){
+    msg("markMsg","warn", w.name + " was already marked at " + hhmm(a[w.id].t) + " for " + (PROJ[a[w.id].at]?PROJ[a[w.id].at].code:a[w.id].at));
     return;
   }
-  a[w.id] = { t: Date.now(), at: cur, by: me.id };
+  a[w.id] = { t: Date.now(), at: home, by: me.id };
   save(); drawList(); beep(true);
-  var extra = (w.proj !== cur) ? " (transferred from " + (PROJ[w.proj]?PROJ[w.proj].code:w.proj) + ")" : "";
-  msg("markMsg","ok", w.name + " - " + w.trade + " marked present" + extra);
+  var extra = (w.proj !== home) ? " (transferred from " + (PROJ[w.proj]?PROJ[w.proj].code:w.proj) + ")" : "";
+  var where = (home !== cur) ? " for your other location " + homeCode : "";
+  msg("markMsg","ok", w.name + " - " + w.trade + " marked present" + where + extra);
 }
 function beep(ok){
   try { if (navigator.vibrate) navigator.vibrate(ok ? 80 : [60,60,60]); } catch(e){}
