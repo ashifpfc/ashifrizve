@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PFC NFC Attendance v1.4</title>
+<title>PFC NFC Attendance v1.5</title>
 <style>
 :root{
  --navy:#14213d; --navy2:#1d2d50; --ink:#14213d; --mut:#5b6575; --line:#d5dae3;
@@ -103,7 +103,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 </head>
 <body>
 <header>
-  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.4</span></div>
+  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.5</span></div>
   <div class="who" id="whoBar">Not signed in &middot; standalone sample, not linked to any other system</div>
 </header>
 
@@ -148,11 +148,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
       <button class="b sec" id="bHStop" disabled>Stop</button>
     </div>
   </div>
-  <div class="card">
-    <div id="hTapMsg"></div>
-    <h3>Last taps</h3>
-    <ul class="wl" id="hTapLog"><li class="mut">No tap yet</li></ul>
-  </div>
+  <div id="hTapMsg"></div>
   <div class="card">
     <h2 id="homeTtl">My locations</h2>
     <p class="mut" id="homeSub">Taps above are counted automatically at each worker's own location. Open a location to see its list, mark by hand, or transfer a worker in.</p>
@@ -217,10 +213,10 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 <section id="scChart">
   <div class="card" style="padding:10px">
     <div class="row">
-      <button class="b sec" id="bChartRefresh">Refresh</button>
+      <button class="b sec" id="bChartRefresh">Refresh now</button>
       <button class="b sec" id="bChartAll">Show all / mine</button>
     </div>
-    <div class="mut" style="margin-top:8px">Grey = nobody marked, amber = part marked, green = everybody marked.</div>
+    <div class="mut" style="margin-top:8px">Grey = nobody marked, amber = part marked, green = everybody marked. The chart refreshes by itself every few seconds.</div>
   </div>
   <div class="chart">
     <div class="top">
@@ -304,7 +300,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
     </div>
     <div id="impMsg"></div>
   </div>
-  <div class="foot">PFC NFC Attendance v1.4 &middot; sample build</div>
+  <div class="foot">PFC NFC Attendance v1.5 &middot; sample build</div>
 </section>
 
 </main>
@@ -313,7 +309,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 <script>
 (function(){
 "use strict";
-var VER = "1.4";
+var VER = "1.5";
 var KEY = "pfcnfc_v1";
 var $ = function(id){ return document.getElementById(id); };
 
@@ -521,22 +517,7 @@ function show(id){
   window.scrollTo(0,0);
 }
 function msgBox(){ return ($("scMark").className === "on") ? "markMsg" : "hTapMsg"; }
-var TAPS = [];
-function logTap(name, where, ok, note){
-  TAPS.unshift({ n:name, w:where, ok:ok, note:note||"", t:Date.now() });
-  if (TAPS.length > 12) TAPS.pop();
-  var ul = $("hTapLog"); if (!ul) return;
-  ul.innerHTML = "";
-  if (!TAPS.length){ ul.innerHTML = '<li class="mut">No tap yet</li>'; return; }
-  TAPS.forEach(function(x){
-    var li = document.createElement("li");
-    li.className = x.ok ? "mk" : "";
-    li.innerHTML = '<span class="tick"'+(x.ok?'':' style="background:var(--red);border-color:var(--red)"')+'>'+(x.ok?"&#10003;":"&#10007;")+'</span>'+
-      '<span class="nm"><b>'+esc(x.n)+'</b><span>'+esc(x.w)+(x.note?" &middot; "+esc(x.note):"")+'</span></span>'+
-      '<span class="pill '+(x.ok?"g":"a")+'">'+hhmm(x.t)+'</span>';
-    ul.appendChild(li);
-  });
-}
+function logTap(){}
 function msg(el, kind, txt){ $(el).innerHTML = txt ? '<div class="msg '+kind+'">'+esc(txt)+'</div>' : ""; }
 function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
 
@@ -671,8 +652,7 @@ function markById(txt){
   var extra = (w.proj !== home) ? " (transferred from " + (PROJ[w.proj]?PROJ[w.proj].code:w.proj) + ")" : "";
   msg(MB,"ok", w.name + " - " + w.trade + " marked present at " + homeCode + extra);
   logTap(w.name, homeCode + " \u00b7 " + w.trade, true, extra ? "transferred" : "");
-  if (cur) drawList();
-  if ($("scHome").className === "on") drawHome();
+  refreshOpen();
 }
 function beep(ok){
   try { if (navigator.vibrate) navigator.vibrate(ok ? 80 : [60,60,60]); } catch(e){}
@@ -1081,9 +1061,17 @@ function drawSetup(){
 }
 
 /* ---------- 8. EVENTS ---------- */
+function refreshOpen(){
+  if (!me) return;
+  if ($("scHome").className === "on") drawHome();
+  else if ($("scMark").className === "on" && cur) drawList();
+  else if ($("scChart").className === "on") drawChart();
+  else if ($("scReport").className === "on") drawReport();
+}
 function init(){
   load();
   save();
+  setInterval(refreshOpen, 3000);
   $("verTop").textContent = "v" + VER;
   drawLogin();
   var rem = S.remember ? ENG.filter(function(x){ return x.id === S.remember; })[0] : null;
