@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PFC NFC Attendance v1.1</title>
+<title>PFC NFC Attendance v1.2</title>
 <style>
 :root{
  --navy:#14213d; --navy2:#1d2d50; --ink:#14213d; --mut:#5b6575; --line:#d5dae3;
@@ -103,7 +103,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 </head>
 <body>
 <header>
-  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.1</span></div>
+  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.2</span></div>
   <div class="who" id="whoBar">Not signed in &middot; standalone sample, not linked to any other system</div>
 </header>
 
@@ -173,6 +173,14 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
     </div>
   </div>
 
+  <div class="card" style="padding:10px">
+    <div class="row">
+      <button class="b sec" id="bTxNew">Transfer a worker here</button>
+      <button class="b sec" id="bTxList">Transfers here (<span id="txN">0</span>)</button>
+    </div>
+    <div class="mut" style="margin-top:8px">A worker can only be marked at his own location. If he has come from somewhere else, transfer him first.</div>
+  </div>
+
   <div class="card">
     <h3>No tag? Enter ID by hand</h3>
     <div class="row">
@@ -224,7 +232,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
     <table id="repTbl"><thead><tr><th>Division</th><th class="n">Total</th><th class="n">Present</th><th class="n">Absent</th></tr></thead><tbody></tbody></table>
   </div>
   <div class="card">
-    <h3>Moved men (tapped at another location)</h3>
+    <h3>Transfers in force today</h3>
     <div id="repMove" class="mut">None</div>
   </div>
   <div class="card">
@@ -279,7 +287,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
     </div>
     <div id="impMsg"></div>
   </div>
-  <div class="foot">PFC NFC Attendance v1.1 &middot; sample build</div>
+  <div class="foot">PFC NFC Attendance v1.2 &middot; sample build</div>
 </section>
 
 </main>
@@ -288,7 +296,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 <script>
 (function(){
 "use strict";
-var VER = "1.1";
+var VER = "1.2";
 var KEY = "pfcnfc_v1";
 var $ = function(id){ return document.getElementById(id); };
 
@@ -452,11 +460,12 @@ function load(){
   try { raw = localStorage.getItem(KEY); } catch(e){}
   if (raw){ try { S = JSON.parse(raw); } catch(e){ S = null; } }
   if (!S || !S.workers || !S.workers.length){
-    S = { ver:VER, workers:buildWorkers(), tags:{}, att:{}, pins:{}, day:today() };
+    S = { ver:VER, workers:buildWorkers(), tags:{}, att:{}, pins:{}, moves:{}, day:today() };
   }
   if (!S.att) S.att = {};
   if (!S.tags) S.tags = {};
   if (!S.pins) S.pins = {};
+  if (!S.moves) S.moves = {};
   if (!S.day) S.day = today();
 }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
@@ -469,7 +478,9 @@ function dayAtt(){ if (!S.att[S.day]) S.att[S.day] = {}; return S.att[S.day]; }
 /* project lookup */
 var PROJ = {}, DIVOF = {};
 ORG.forEach(function(d){ d.projects.forEach(function(p){ PROJ[p.key] = p; DIVOF[p.key] = d.div; }); });
-function projWorkers(k){ return S.workers.filter(function(w){ return w.proj === k; }); }
+function effProj(w){ var m = S.moves[w.id]; return (m && m.to) ? m.to : w.proj; }
+function projWorkers(k){ return S.workers.filter(function(w){ return effProj(w) === k; }); }
+function txHere(k){ return S.workers.filter(function(w){ var m = S.moves[w.id]; return m && m.to === k; }); }
 function markedAt(k){
   var a = dayAtt(), n = 0;
   for (var id in a){ if (a[id].at === k) n++; }
@@ -556,23 +567,20 @@ function drawList(){
   var ws = projWorkers(cur);
   var tot = ws.length, n = markedAt(cur);
   $("mkCount").textContent = n + " / " + tot;
+  $("txN").textContent = txHere(cur).length;
   $("mkBar").style.width = (tot?Math.round(n*100/tot):0) + "%";
   var ul = $("wList"); ul.innerHTML = "";
   var vis = ws.filter(function(w){
     if (!q) return true;
     return (w.name+" "+w.id+" "+w.emp+" "+w.trade+" "+w.co).toLowerCase().indexOf(q) >= 0;
   });
-  /* men from other projects who tapped here */
-  var extra = S.workers.filter(function(w){ return w.proj !== cur && a[w.id] && a[w.id].at === cur; });
-  vis = extra.concat(vis);
   if (!vis.length){ ul.innerHTML = '<li class="mut">No worker found</li>'; return; }
   vis.slice(0,400).forEach(function(w){
     var r = a[w.id], here = r && r.at === cur;
     var li = document.createElement("li");
     li.className = here ? "mk" : "";
-    var tail = here ? ('<span class="pill g">'+hhmm(r.t)+'</span>')
-      : (r ? '<span class="pill a">at '+esc(PROJ[r.at]?PROJ[r.at].code:r.at)+'</span>' : '<span class="pill">absent</span>');
-    var from = (w.proj !== cur) ? ' <span class="pill o">from '+esc(PROJ[w.proj]?PROJ[w.proj].code:w.proj)+'</span>' : '';
+    var tail = here ? ('<span class="pill g">'+hhmm(r.t)+'</span>') : '<span class="pill">absent</span>';
+    var from = (w.proj !== cur) ? ' <span class="pill o">transferred from '+esc(PROJ[w.proj]?PROJ[w.proj].code:w.proj)+'</span>' : '';
     li.innerHTML = '<span class="tick">'+(here?"&#10003;":"")+'</span>'+
       '<span class="nm"><b>'+esc(w.name)+from+'</b><span>'+esc(w.id)+' &middot; '+esc(w.trade)+' &middot; '+esc(w.co)+'</span></span>'+tail;
     li.onclick = function(){ toggle(w); };
@@ -580,6 +588,7 @@ function drawList(){
   });
 }
 function toggle(w){
+  if (effProj(w) !== cur){ markById(w.id); return; }
   var a = dayAtt(), r = a[w.id];
   if (r && r.at === cur){
     if (!confirm("Remove attendance of " + w.name + "?")) return;
@@ -601,6 +610,14 @@ function markById(txt){
     if (x.id.toLowerCase() === low || x.emp === txt){ w = x; break; }
   }
   if (!w){ msg("markMsg","bad","No worker with ID " + txt); beep(false); return; }
+  if (effProj(w) !== cur){
+    var ownCode = PROJ[effProj(w)] ? PROJ[effProj(w)].code : effProj(w);
+    $("markMsg").innerHTML = '<div class="msg bad">' + esc(w.name + " belongs to " + ownCode + ". Attendance cannot be marked here until he is transferred.") +
+      '</div><div style="height:8px"></div><button class="b" id="bTxQuick">Transfer ' + esc(w.name) + ' to ' + esc(PROJ[cur].code) + '</button>';
+    $("bTxQuick").onclick = function(){ openTransfer(w); };
+    beep(false);
+    return;
+  }
   var a = dayAtt();
   if (a[w.id] && a[w.id].at === cur){
     msg("markMsg","warn", w.name + " was already marked at " + hhmm(a[w.id].t));
@@ -608,7 +625,7 @@ function markById(txt){
   }
   a[w.id] = { t: Date.now(), at: cur, by: me.id };
   save(); drawList(); beep(true);
-  var extra = (w.proj !== cur) ? " (his own location is " + (PROJ[w.proj]?PROJ[w.proj].code:w.proj) + ")" : "";
+  var extra = (w.proj !== cur) ? " (transferred from " + (PROJ[w.proj]?PROJ[w.proj].code:w.proj) + ")" : "";
   msg("markMsg","ok", w.name + " - " + w.trade + " marked present" + extra);
 }
 function beep(ok){
@@ -729,6 +746,85 @@ function finishLink(sn, text){
   S.tags[sn] = w.id; save(); beep(true);
   $("lkM").innerHTML = '<div class="msg ok">Tag '+esc(sn.slice(0,11))+' linked to '+esc(w.name)+'</div>';
   drawSetup();
+}
+
+/* ---------- 4a. TRANSFER ---------- */
+function openTransfer(pre){
+  var picked = pre || null;
+  var h = '<h2>Transfer a worker</h2>'+
+    '<p class="mut">A worker marks attendance only at his own location. Transfer him here first; the transfer stays until you send him back.</p>'+
+    '<div class="msg info">Transfer to <b>'+esc(PROJ[cur].code)+'</b> &mdash; '+esc(PROJ[cur].name)+'</div>'+
+    '<label for="txS">Worker</label>'+
+    '<input id="txS" placeholder="Search name or ID" autocomplete="off">'+
+    '<ul class="wl" id="txL" style="max-height:220px;overflow:auto"></ul>'+
+    '<div id="txSel" class="msg warn" style="display:none"></div>'+
+    '<label for="txR">Reason</label>'+
+    '<input id="txR" placeholder="e.g. shutdown support, short of men" autocomplete="off">'+
+    '<div class="row" style="margin-top:10px"><button class="b" id="txGo" disabled>Transfer</button><button class="b sec" id="txX">Close</button></div>'+
+    '<div id="txM"></div>';
+  $("sheetBody").innerHTML = h; $("sheet").className = "sh on";
+  function sel(w){
+    picked = w;
+    $("txGo").disabled = false;
+    $("txSel").style.display = "block";
+    $("txSel").textContent = w.name + " (" + w.id + ") is at " + (PROJ[effProj(w)] ? PROJ[effProj(w)].code : effProj(w));
+  }
+  function fill(){
+    var q = ($("txS").value||"").toLowerCase().trim(), ul = $("txL");
+    ul.innerHTML = "";
+    if (q.length < 2){ ul.innerHTML = '<li class="mut">Type at least 2 letters</li>'; return; }
+    S.workers.filter(function(w){
+      return effProj(w) !== cur && (w.name+" "+w.id+" "+w.emp).toLowerCase().indexOf(q) >= 0;
+    }).slice(0,25).forEach(function(w){
+      var li = document.createElement("li");
+      li.innerHTML = '<span class="nm"><b>'+esc(w.name)+'</b><span>'+esc(w.id)+' &middot; '+esc(w.trade)+' &middot; '+esc(PROJ[effProj(w)]?PROJ[effProj(w)].code:effProj(w))+'</span></span>';
+      li.onclick = function(){ sel(w); };
+      ul.appendChild(li);
+    });
+  }
+  $("txS").oninput = fill; fill();
+  if (picked) sel(picked);
+  $("txX").onclick = function(){ $("sheet").className = "sh"; drawList(); };
+  $("txGo").onclick = function(){
+    if (!picked) return;
+    var reason = ($("txR").value||"").trim();
+    if (!reason){ msg("txM","bad","Write the reason for the transfer."); return; }
+    S.moves[picked.id] = { to: cur, from: picked.proj, by: me.id, t: Date.now(), reason: reason };
+    save();
+    msg("txM","ok", picked.name + " transferred to " + PROJ[cur].code + ". His attendance can be marked here now.");
+    drawList();
+    picked = null; $("txGo").disabled = true; $("txSel").style.display = "none"; $("txS").value = ""; fill();
+  };
+}
+function openTxList(){
+  var list = txHere(cur);
+  var h = '<h2>Transferred to '+esc(PROJ[cur].code)+'</h2>';
+  if (!list.length){
+    h += '<p class="mut">Nobody has been transferred to this location.</p>';
+  } else {
+    h += '<ul class="wl">';
+    list.forEach(function(w){
+      var m = S.moves[w.id], eng = ENG.filter(function(e){ return e.id === m.by; })[0];
+      h += '<li><span class="nm"><b>'+esc(w.name)+'</b><span>from '+esc(PROJ[w.proj]?PROJ[w.proj].code:w.proj)+
+        ' &middot; '+esc(m.reason||"-")+' &middot; by '+esc(eng?eng.name:m.by)+'</span></span>'+
+        '<button class="b sec" data-back="'+esc(w.id)+'" style="width:auto;padding:8px 10px;min-height:38px">Send back</button></li>';
+    });
+    h += '</ul>';
+  }
+  h += '<div style="height:10px"></div><button class="b sec" id="txLX">Close</button>';
+  $("sheetBody").innerHTML = h; $("sheet").className = "sh on";
+  $("txLX").onclick = function(){ $("sheet").className = "sh"; drawList(); };
+  [].forEach.call($("sheetBody").querySelectorAll("[data-back]"), function(b){
+    b.onclick = function(){
+      var id = b.getAttribute("data-back");
+      var w = S.workers.filter(function(x){ return x.id === id; })[0];
+      if (!confirm("Send " + (w?w.name:id) + " back to his own location?")) return;
+      delete S.moves[id];
+      var a = dayAtt();
+      if (a[id] && a[id].at === cur) delete a[id];
+      save(); openTxList(); drawList();
+    };
+  });
 }
 
 /* ---------- 4b. TAG TOOL: read / write / erase / lock ---------- */
@@ -877,7 +973,13 @@ function drawReport(){
     tb.appendChild(tr);
   });
   var mv = [];
-  S.workers.forEach(function(w){ var r = a[w.id]; if (r && r.at !== w.proj) mv.push(w.name+" ("+w.id+") "+(PROJ[w.proj]?PROJ[w.proj].code:w.proj)+" → "+(PROJ[r.at]?PROJ[r.at].code:r.at)); });
+  S.workers.forEach(function(w){
+    var m = S.moves[w.id]; if (!m) return;
+    var eng = ENG.filter(function(e){ return e.id === m.by; })[0];
+    mv.push(w.name + " (" + w.id + ") " + (PROJ[w.proj]?PROJ[w.proj].code:w.proj) + " → " +
+      (PROJ[m.to]?PROJ[m.to].code:m.to) + " · " + (m.reason||"-") + " · by " + (eng?eng.name:m.by) +
+      (a[w.id] ? " · present" : " · absent"));
+  });
   $("repMove").innerHTML = mv.length ? mv.map(esc).join("<br>") : "None";
 }
 function summaryText(){
@@ -894,11 +996,12 @@ function summaryText(){
   return L.join("\n");
 }
 function csvText(){
-  var a = dayAtt(), L = ["Date,WorkerID,EmpNo,Name,Trade,Company,HomeProject,MarkedAt,Time,MarkedBy,Status"];
+  var a = dayAtt(), L = ["Date,WorkerID,EmpNo,Name,Trade,Company,HomeProject,WorkingAt,Transferred,TransferReason,Time,MarkedBy,Status"];
   S.workers.forEach(function(w){
-    var r = a[w.id];
+    var r = a[w.id], m = S.moves[w.id], e = effProj(w);
     L.push([S.day, w.id, w.emp, q(w.name), q(w.trade), q(w.co), (PROJ[w.proj]?PROJ[w.proj].code:w.proj),
-      r?(PROJ[r.at]?PROJ[r.at].code:r.at):"", r?hhmm(r.t):"", r?r.by:"", r?"Present":"Absent"].join(","));
+      (PROJ[e]?PROJ[e].code:e), m?"Yes":"No", q(m?(m.reason||""):""),
+      r?hhmm(r.t):"", r?r.by:"", r?"Present":"Absent"].join(","));
   });
   return L.join("\n");
   function q(s){ return '"'+String(s).replace(/"/g,'""')+'"'; }
@@ -934,6 +1037,8 @@ function init(){
   $("bMan").onclick = function(){ markById($("manIn").value); $("manIn").value=""; };
   $("manIn").onkeydown = function(ev){ if (ev.key === "Enter") $("bMan").click(); };
   $("wSearch").oninput = drawList;
+  $("bTxNew").onclick = function(){ openTransfer(null); };
+  $("bTxList").onclick = openTxList;
   $("bChartRefresh").onclick = drawChart;
   $("bChartAll").onclick = function(){ chartMineOnly = !chartMineOnly; drawChart(); };
   $("bCopy").onclick = function(){
