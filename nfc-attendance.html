@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PFC NFC Attendance v1.6</title>
+<title>PFC NFC Attendance v1.7</title>
 <style>
 :root{
  --navy:#14213d; --navy2:#1d2d50; --ink:#14213d; --mut:#5b6575; --line:#d5dae3;
@@ -103,7 +103,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 </head>
 <body>
 <header>
-  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.6</span></div>
+  <div class="ttl"><h1>PFC NFC ATTENDANCE</h1><span class="ver" id="verTop">v1.7</span></div>
   <div class="who" id="whoBar">Not signed in &middot; standalone sample, not linked to any other system</div>
 </header>
 
@@ -273,6 +273,17 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
     <div class="mut">Version <b id="verSet">1.0</b> &middot; sample data from the manpower chart. This page is standalone: nothing is sent anywhere, everything stays in this phone.</div>
   </div>
   <div class="card">
+    <h3>Sound</h3>
+    <label style="display:flex;gap:8px;align-items:center;margin:0 0 8px">
+      <input type="checkbox" id="sndSpeak" style="width:20px;min-height:20px"> <span>Say the worker's name out loud on every tap</span>
+    </label>
+    <label style="display:flex;gap:8px;align-items:center;margin:0 0 10px">
+      <input type="checkbox" id="sndBeep" style="width:20px;min-height:20px"> <span>Beep on every tap</span>
+    </label>
+    <button class="b sec" id="bSndTest">Test the sound</button>
+    <div id="sndMsg"></div>
+  </div>
+  <div class="card">
     <h3>Tags linked to workers</h3>
     <div class="mut" id="tagCount">0 tags linked</div>
     <div style="height:8px"></div>
@@ -308,7 +319,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
     </div>
     <div id="impMsg"></div>
   </div>
-  <div class="foot">PFC NFC Attendance v1.6 &middot; sample build</div>
+  <div class="foot">PFC NFC Attendance v1.7 &middot; sample build</div>
 </section>
 
 </main>
@@ -317,7 +328,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#0f172a;color:#e2e8f0;
 <script>
 (function(){
 "use strict";
-var VER = "1.6";
+var VER = "1.7";
 var KEY = "pfcnfc_v1";
 var $ = function(id){ return document.getElementById(id); };
 
@@ -481,12 +492,13 @@ function load(){
   try { raw = localStorage.getItem(KEY); } catch(e){}
   if (raw){ try { S = JSON.parse(raw); } catch(e){ S = null; } }
   if (!S || !S.workers || !S.workers.length){
-    S = { ver:VER, workers:buildWorkers(), tags:{}, att:{}, pins:{}, moves:{}, day:today() };
+    S = { ver:VER, workers:buildWorkers(), tags:{}, att:{}, pins:{}, moves:{}, sound:{speak:true,beep:true}, day:today() };
   }
   if (!S.att) S.att = {};
   if (!S.tags) S.tags = {};
   if (!S.pins) S.pins = {};
   if (!S.moves) S.moves = {};
+  if (!S.sound) S.sound = { speak:true, beep:true };
   if (!S.day) S.day = today();
 }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
@@ -670,31 +682,67 @@ function markById(txt){
     var x = S.workers[i];
     if (x.id.toLowerCase() === low || x.emp === txt){ w = x; break; }
   }
-  if (!w){ msg(MB,"bad","No worker with ID " + txt); logTap(txt, "unknown ID", false, "not in the list"); beep(false); return; }
+  if (!w){ msg(MB,"bad","No worker with ID " + txt); say("Card not recognised"); beep(false); return; }
   var home = effProj(w), homeCode = PROJ[home] ? PROJ[home].code : home;
   var at = (me.p.indexOf(home) >= 0) ? home : whereAmI();
   var atCode = PROJ[at] ? PROJ[at].code : at;
   var a = dayAtt();
   if (a[w.id]){
     msg(MB,"warn", w.name + " was already marked at " + hhmm(a[w.id].t) + " for " + (PROJ[a[w.id].at]?PROJ[a[w.id].at].code:a[w.id].at));
+    say(w.name + ", already marked");
+    beep(false);
     return;
   }
   a[w.id] = { t: Date.now(), at: at, by: me.id };
   save(); beep(true);
   if (at !== home){
     msg(MB,"warn", w.name + " - " + w.trade + " marked present. He belongs to " + homeCode + " but worked at " + atCode + ". This is recorded as a variation.");
+    say(w.name + ", present, visitor");
   } else {
     msg(MB,"ok", w.name + " - " + w.trade + " marked present at " + homeCode);
+    say(w.name + ", present");
   }
   refreshOpen();
 }
+var AC = null;
+function tone(ok){
+  if (!S.sound.beep) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.connect(g); g.connect(AC.destination);
+    o.type = "sine";
+    o.frequency.value = ok ? 1320 : 220;
+    g.gain.setValueAtTime(0.0001, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.5, AC.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + (ok ? 0.18 : 0.45));
+    o.start(); o.stop(AC.currentTime + (ok ? 0.2 : 0.5));
+  } catch(e){}
+}
+function say(txt){
+  if (!S.sound.speak || !("speechSynthesis" in window)) return;
+  try {
+    var u = new SpeechSynthesisUtterance(txt);
+    u.lang = "en-IN"; u.rate = 0.95; u.pitch = 1; u.volume = 1;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch(e){}
+}
+function voiceReady(){
+  try { if (AC && AC.state === "suspended") AC.resume(); } catch(e){}
+  if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+  say("Reader ready");
+}
 function beep(ok){
   try { if (navigator.vibrate) navigator.vibrate(ok ? 80 : [60,60,60]); } catch(e){}
+  tone(ok);
 }
 
 /* ---------- 4. NFC ---------- */
 function startScan(){
   if (SCANNING) return;
+  voiceReady();
   if (!("NDEFReader" in window)){
     setScan(false, "This browser cannot read NFC. Use Chrome on an Android phone.");
     return;
@@ -737,7 +785,7 @@ function onTag(ev){
   if (!id && sn){
     setScan(true, "Unknown tag " + sn.slice(0,11));
     msg(msgBox(),"warn","This tag is not linked to any worker. Go to Setup and link it, or write the EGA ID on the tag.");
-    logTap("Unknown tag", sn.slice(0,11), false, "not linked");
+    say("Card not linked to any worker");
     beep(false);
     return;
   }
@@ -1105,6 +1153,8 @@ function csvText(){
 /* ---------- 7. SETUP ---------- */
 function drawSetup(){
   $("verSet").textContent = VER;
+  $("sndSpeak").checked = !!S.sound.speak;
+  $("sndBeep").checked = !!S.sound.beep;
   $("tagCount").textContent = Object.keys(S.tags).length + " tags linked";
   $("dayIn").value = S.day;
 }
@@ -1166,6 +1216,16 @@ function init(){
     var u = URL.createObjectURL(b), a2 = document.createElement("a");
     a2.href = u; a2.download = "PFC_attendance_" + S.day + ".csv"; a2.click();
     setTimeout(function(){ URL.revokeObjectURL(u); }, 2000);
+  };
+  $("sndSpeak").onclick = function(){ S.sound.speak = $("sndSpeak").checked; save(); if (S.sound.speak) say("Name will be spoken"); };
+  $("sndBeep").onclick = function(){ S.sound.beep = $("sndBeep").checked; save(); if (S.sound.beep) beep(true); };
+  $("bSndTest").onclick = function(){
+    voiceReady();
+    beep(true);
+    setTimeout(function(){ say("Mohammed Suhail, present"); }, 300);
+    var miss = [];
+    if (!("speechSynthesis" in window)) miss.push("this browser cannot speak");
+    msg("sndMsg", miss.length ? "warn" : "info", miss.length ? miss.join(", ") + ". Install a text to speech engine on the phone." : "If you heard a beep and a name, the sound is working. Turn the phone volume up.");
   };
   $("bLink").onclick = openLink;
   $("bTool").onclick = openTagTool;
